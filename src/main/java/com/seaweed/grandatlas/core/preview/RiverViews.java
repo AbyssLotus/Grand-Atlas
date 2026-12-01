@@ -84,19 +84,29 @@ public final class RiverViews {
             int n = c.length;
             double[] water = new double[n], bed = new double[n];
             double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
+            long courseGorge = 0;
             for (int k = 0; k < n; k++) {
-                ColumnSample col = core.column((int) Math.floor(c[k][0]), (int) Math.floor(c[k][1]));
+                // The channel's deepest column across the course (3 blocks either side): a creek bows a
+                // couple of blocks off its course line by design, and sampled on the line alone its bank
+                // showed as rock bumps through the water in the profiles.
+                int a = Math.max(0, k - 2), b = Math.min(n - 1, k + 2);
+                double tx = c[b][0] - c[a][0], tz = c[b][1] - c[a][1], tl = Math.max(1e-6, Math.hypot(tx, tz));
+                ColumnSample col = null;
+                for (double o = -3; o <= 3; o += 0.5) {
+                    ColumnSample q = core.column((int) Math.floor(c[k][0] - tz / tl * o), (int) Math.floor(c[k][1] + tx / tl * o));
+                    if (col == null || q.height() < col.height()) col = q;
+                }
                 bed[k] = Math.floor(col.height());
                 // The water as drawn: its top block plus the drawn surface in it.
                 water[k] = !Double.isNaN(col.water()) && col.water() > col.height() ? col.water() : Double.NaN;
                 lo = Math.min(lo, bed[k]);
                 hi = Math.max(hi, Double.isNaN(water[k]) ? bed[k] : water[k]);
-                if (!Double.isNaN(water[k]) && !col.biome().name().endsWith("OCEAN")) { // (not fjords: sea troughs by design)
+                if (!Double.isNaN(water[k]) && water[k] > com.seaweed.grandatlas.core.AtlasCore.SEA_LEVEL && !col.biome().name().endsWith("OCEAN")) { // (not fjords or sea-level reaches: troughs by design)
                     // How deep the river runs under the land before rivers: a gorge where it's 20+.
                     double cut = col.uncut() - water[k];
                     wetPts++;
                     cutSum += cut;
-                    if (cut > 20) gorge++;
+                    if (cut > 20) { gorge++; courseGorge++; }
                     // Over the valley: the course's land above the lowest land within 24 blocks of it.
                     double lowest = col.uncut();
                     for (int r = 0; r < 12; r++) {
@@ -140,7 +150,7 @@ public final class RiverViews {
             g.dispose();
             File f = new File(out, "profile_" + s + ".png");
             ImageIO.write(img, "png", f);
-            System.out.println("wrote " + f);
+            System.out.println("wrote " + f + (courseGorge > 0 ? " (" + courseGorge + " points in a gorge)" : ""));
         }
         System.out.printf("water along the courses: %d steps along, %d drop 2+ blocks at once%n", points, steps);
         // Gaps: a course point with no water block while the course 1-4 points either side has some.

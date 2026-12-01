@@ -57,7 +57,27 @@ public final class WorldField {
         seabed = GradientNoise.fork(seed, 11);
     }
 
+    /**
+     * The field at (x, z). Remembered in a small table: a column asks for its own point, its macro's
+     * frame and four shoreline neighbours 6 blocks off, which are other columns' own points (6% of
+     * generation time was this method; genBench profile, 2026-11-30). Points are immutable and a
+     * point depends on (x, z) alone, so a race only means it is worked out twice.
+     */
     public Point at(double x, double z) {
+        long bx = Double.doubleToRawLongBits(x), bz = Double.doubleToRawLongBits(z);
+        int slot = (int) (GradientNoise.mix(bx * 0x9E3779B97F4A7C15L ^ bz) & (memo.length - 1));
+        Memo m = memo[slot];
+        if (m != null && m.bx == bx && m.bz == bz) return m.p;
+        Point p = compute(x, z);
+        memo[slot] = new Memo(bx, bz, p);
+        return p;
+    }
+
+    private record Memo(long bx, long bz, Point p) {}
+
+    private final Memo[] memo = new Memo[1 << 15];
+
+    private Point compute(double x, double z) {
         double wx = warpedX(x, z), wz = warpedZ(x, z);
         // 4 octaves: the 5th (~500-block features) dug small sub-sea-level pockets just inland.
         double cont = oceanIslands(x, z, archipelago(x, z, continentalness(wx, wz, 4)));
@@ -233,7 +253,11 @@ public final class WorldField {
         double out = cont;
         // The archipelagos of the 5x5 cells round this one, remembered per cell (cells are 24 km: looking
         // all 25 up for every column was a tenth of the terrain's time).
-        ArchNear near = archNear;
+        // (A table by cell, not one shared "last cell": worldgen threads and far-off lookups such as
+        // shorelines and macro sites ask about different cells and kept evicting each other, rebuilding
+        // the list nearly every call; genBench profile, 2026-11-30.)
+        int slot = (int) (GradientNoise.hash(0xA2C5L, ci, cj) & (archNears.length - 1));
+        ArchNear near = archNears[slot];
         if (near == null || near.i != ci || near.j != cj) {
             java.util.List<Arch> list = new java.util.ArrayList<>();
             for (int dj = -2; dj <= 2; dj++) {
@@ -243,7 +267,7 @@ public final class WorldField {
                 }
             }
             near = new ArchNear(ci, cj, list.toArray(new Arch[0]));
-            archNear = near;
+            archNears[slot] = near;
         }
         {
             for (Arch a : near.list) {
@@ -468,8 +492,8 @@ public final class WorldField {
     /** The archipelagos within two cells of cell (i, j), in the order archipelago() looks them up. */
     private record ArchNear(int i, int j, Arch[] list) {}
 
-    /** The last cell asked about (any thread's: it only saves the lookups). */
-    private volatile ArchNear archNear;
+    /** Nearby archipelagos by cell, in a small table (any thread's: entries are immutable, so a race only redoes the lookup). */
+    private final ArchNear[] archNears = new ArchNear[1 << 8];
 
     private final Object[] arches = new Object[1 << 10];
     private static final Object NO_ARCH = new Object();

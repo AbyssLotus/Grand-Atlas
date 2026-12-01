@@ -53,7 +53,9 @@ public final class Drainage {
     static final int TILE = 32;
     static final int BREACH = 15;
     /** Rain (in nodes of average rainfall) a stream needs upstream to start. */
-    public static final double SOURCE = 4;
+    public static final double SOURCE = 2.5;
+    /** Rain a river needs upstream for its valley to be a fjord's (or a sea loch's). */
+    static final double FJORD_FLOW = 4;
     /** Depth of the routing troughs that gather streams on flat ground, in blocks. */
     static final double TROUGH = 9;
     /** Routing pull toward the sea, in blocks of height per block of distance to it. */
@@ -221,6 +223,7 @@ public final class Drainage {
                 // valley floors (with five points a node could sit on a hillside, and its river with it).
                 ColumnSample best = terrain.sample(cx, cz);
                 double bx = cx, bz = cz;
+                double top = best.height(); // the highest sample: with the lowest, the ground's relief here
                 // (A 3x3 grid, then the four corners half as far out round the lowest: 13 samples reach
                 // what the 5x5 grid's 25 did, and the first visit to a region samples half as much.)
                 double ox = cx, oz = cz;
@@ -239,6 +242,7 @@ public final class Drainage {
                         pz = oz + ((o & 2) == 0 ? -0.1 : 0.1) * STEP;
                     }
                     ColumnSample c = terrain.sample(px, pz);
+                    top = Math.max(top, c.height());
                     if (c.height() < best.height()) {
                         best = c;
                         bx = px;
@@ -250,7 +254,7 @@ public final class Drainage {
                 n.t[k] = (float) best.height();
                 // (Up to 0.05: the coast's bays reach that far into the plain field's land.)
                 n.ocean[k] = best.height() < AtlasCore.SEA_LEVEL - 1 && best.continentalness() < 0.05;
-                n.rain[k] = n.ocean[k] ? 0 : (float) (0.1 + 0.9 * smoothstep(-0.55, 0.35, best.humidity()));
+                n.rain[k] = n.ocean[k] ? 0 : (float) (0.3 + 0.7 * smoothstep(-0.55, 0.35, best.humidity()));
                 n.seed[k] = Float.NaN;
                 if (!n.ocean[k] && !Double.isNaN(best.water()) && best.water() > best.height()) {
                     n.seed[k] = (float) best.water();
@@ -261,7 +265,12 @@ public final class Drainage {
                 // they never met (the user, 2026-11-23: "rivers should merge the 1st or 2nd time they
                 // cross"). The troughs, lines a few blocks deep winding over kilometres, gather them; on
                 // real slopes they're too shallow to matter. Routing only: the ground itself is unchanged.
-                double trough = TROUGH * Math.min(1, Math.abs(Fractal.fbm(troughs, bx / 900.0, bz / 900.0, 2)) * 3);
+                // Only on flat ground, though: added everywhere, up to 9 blocks pulled rivers off real
+                // valleys over low ridges, which the river then had to cut through. Courses in a gorge
+                // (20+ under the land) went 13% to 41% (riverViews, 2026-11-30). Faded out from 3 to 10
+                // blocks of relief across the node's samples (about 50 blocks across).
+                double flat = 1 - smoothstep(3, 10, top - best.height());
+                double trough = flat * TROUGH * Math.min(1, Math.abs(Fractal.fbm(troughs, bx / 900.0, bz / 900.0, 2)) * 3);
                 n.q[k] = (float) (best.height() + PULL * coast.at(bx, bz) + trough);
             }
         }
@@ -593,6 +602,9 @@ public final class Drainage {
             Nodes n = nodes(i, j);
             int at = local(i, j);
             if (n.ocean[at]) return false;
+            // A sizeable river's valley only: a glacier carved it, and when streams were made commoner
+            // (2026-11-30) every new little stream near a cold coast became a fjord, a comb of them.
+            if (catchment(memo(i, j)) < FJORD_FLOW) return false;
             double x = n.x[at], z = n.z[at];
             ColumnSample c = terrain.sample(x, z);
             // A drowned valley: its floor near the sea already, not up on a plateau or massif (a trough
@@ -2186,7 +2198,12 @@ public final class Drainage {
                 // level, and clamping held a column at the next reach's start, a little under the column
                 // below it, so the water ran backwards for a block (the user's screenshot). Wander is
                 // off near falls, so a flat pool's edge is where it was.
-                water = surfAt(e, a);
+                double s = surfAt(e, a);
+                // The pool comes from the wandered position, the surface from the true one: beside a free
+                // fall's face the true one can lie on the face (no surface, NaN), and the NaN ran on into
+                // the column's height, a hole in the world (seed 11, -2381 -125, 2026-11-30). This pool's
+                // own level there.
+                if (!Double.isNaN(s)) water = s;
             } else {
                 // The face of a free fall: left as it is, the river pouring down it from the lip. Where
                 // the ground still stands over the pool above (a crest before the drop), its channel
@@ -2244,7 +2261,8 @@ public final class Drainage {
                 double from = ap - (off - wetHalf) - 2;
                 int kb = k;
                 while (kb > 0 && e.poolStart[kb] > from && e.fallR[kb] <= 0) kb--;
-                if (!Float.isNaN(e.poolLevel[kb])) surface = Math.max(surface, surfAt(e, Math.max(from, e.poolStart[kb])));
+                double held = Float.isNaN(e.poolLevel[kb]) ? Double.NaN : surfAt(e, Math.max(from, e.poolStart[kb]));
+                if (!Double.isNaN(held)) surface = Math.max(surface, held); // (Math.max with a NaN is NaN)
             }
         }
 
@@ -2353,12 +2371,22 @@ public final class Drainage {
     }
 
     /**
+     * How far a river's flood bank stands over its water: 0.6 for a creek, rising to 1.5 for a big river.
+     * Every river had 1.5, and a creek a few blocks wide then ran in a ditch with sheer walls (its depth
+     * plus 1.5 in one block), which the surface turned to bare stone (the river tour, 2026-11-30). 0.6
+     * still holds the water: a bank need only reach over the water's own block.
+     */
+    static double bankRise(double half) {
+        return 0.6 + 0.9 * smoothstep(1.5, 8, half);
+    }
+
+    /**
      * The ground across a river: its bed under the water, a flood plain just over it, then a valley
      * blending back into the land. {@code off} is the distance from the course, {@code half} the
      * channel's half-width, {@code surface} the water's level there.
      */
     private static double profile(boolean lowland, double off, double half, double vw, double surface, double depth, double h) {
-        double plain = surface + 1.5;
+        double plain = surface + bankRise(half);
         if (off < half) {
             double q = off / half;
             double bed = surface - depth * (1 - q * q);
@@ -2412,7 +2440,7 @@ public final class Drainage {
             }
             // Outside its channel its flood plain is the least it can give: no need to work its valley out
             // if that's no lower.
-            if (off >= half && surface + 1.5 >= best) continue;
+            if (off >= half && surface + bankRise(half) >= best) continue;
             double v = profile(lowland, off, half, lerp(u, e.vWidth[s], e.vWidth[s + 1]), surface, depth, h);
             if (v < best) best = v;
         }

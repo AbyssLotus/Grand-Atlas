@@ -93,6 +93,15 @@ neoForge {
             gameDirectory = project.file('run-biomes')
             systemProperty 'grandatlas.biomeModsCheck', 'true'
         }
+        // Times a fixed square of chunks on a fresh world, with a flight recording (debug/GenBench). Delete
+        // run-bench/bench before each run so it generates from scratch.
+        genBench {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-bench')
+            systemProperty 'grandatlas.genBench', 'true'
+            jvmArgument '-XX:StartFlightRecording=filename=gen.jfr,settings=profile,dumponexit=true'
+        }
         // Generates falls of the deep network on fresh ground, lets fluids run, reports, stops (debug/DeepCheck).
         deepCheck {
             server()
@@ -160,6 +169,15 @@ neoForge {
             programArgument '--quickPlaySingleplayer'
             programArgument 'surface-test'
             systemProperty 'grandatlas.surfaceLook', 'true'
+        }
+        // Screenshots kinds of river round the origin on a fresh copy of the river test world
+        // (client/RiverLook), then quits. Recreate run/saves/river-test (level.dat only) before each run.
+        riverLook {
+            client()
+            programArgument '--quickPlaySingleplayer'
+            programArgument 'river-test'
+            systemProperty 'grandatlas.riverLook', 'true'
+            systemProperty 'grandatlas.lookAt', (project.findProperty('lookAt') ?: '').toString() // fixed views: -PlookAt="name,x,y,z,yaw,pitch;..."
         }
         // Screenshots the nearest site of each M2-expansion macro kind (client/MacroLook), then quits.
         macroLook {

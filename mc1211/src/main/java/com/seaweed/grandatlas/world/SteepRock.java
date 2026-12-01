@@ -36,6 +36,16 @@ public record SteepRock() implements AtlasFeature {
         return CODEC;
     }
 
+    /**
+     * The top of what a column shows: its water where it has some, else its ground. Measured from the
+     * ground alone, every creek's bank read as a cliff down to the bed under the water and turned to
+     * bare stone along both sides (the river tour, 2026-11-30: creeks "in a ditch with stone walls").
+     */
+    private static double face(AtlasCore core, int x, int z) {
+        ColumnSample c = core.column(x, z);
+        return !Double.isNaN(c.water()) && c.water() > c.height() ? c.water() : c.height();
+    }
+
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator, RandomSource random, BlockPos origin) {
         AtlasCore core = core(level.getLevel());
@@ -48,8 +58,8 @@ public record SteepRock() implements AtlasFeature {
                 int x = x0 + dx, z = z0 + dz;
                 ColumnSample c = core.column(x, z);
                 if (!Double.isNaN(c.water()) && c.water() > c.height()) continue;
-                double slope = Math.max(Math.abs(core.column(x + 1, z).height() - core.column(x - 1, z).height()),
-                        Math.abs(core.column(x, z + 1).height() - core.column(x, z - 1).height())) / 2;
+                double slope = Math.max(Math.abs(face(core, x + 1, z) - face(core, x - 1, z)),
+                        Math.abs(face(core, x, z + 1) - face(core, x, z - 1))) / 2;
                 double edge = 0.45 * GradientNoise.noise2(SEED, x / 14.0, z / 14.0);
                 boolean rock = slope > 1.45 + edge;
                 if (!rock && !(slope > 0.95 + edge && GradientNoise.noise2(SEED ^ 2, x / 6.0, z / 6.0) > 0.05)) continue;

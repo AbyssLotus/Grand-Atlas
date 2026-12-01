@@ -1485,13 +1485,19 @@ def river_bed_surface():
          "then_run": block("minecraft:sand")},
         block("minecraft:gravel"),
     ]}
+    # Only where the core puts water over the column (grandatlas:wet, 1.21.1): biomes are kept in 4-block
+    # cells, so a creek's river biome spilled onto its banks and they got gravel too (grey walls along
+    # every creek, 2026-11-30).
+    in_bed = {"type": "minecraft:sequence", "sequence": [
+        {"type": "minecraft:condition", "if_true": "minecraft:on_floor", "then_run": bed},
+        {"type": "minecraft:condition", "if_true": "minecraft:under_floor", "then_run": bed},
+    ]}
+    if LEGACY:
+        in_bed ={"type": "minecraft:condition", "if_true": {"type": "grandatlas:wet"}, "then_run": in_bed}
     return {
         "type": "minecraft:condition",
         "if_true": {"type": "minecraft:biome", "biome_is": ["grandatlas:river", "minecraft:frozen_river", "grandatlas:crater_lake", "grandatlas:glimmer_river"]},
-        "then_run": {"type": "minecraft:sequence", "sequence": [
-            {"type": "minecraft:condition", "if_true": "minecraft:on_floor", "then_run": bed},
-            {"type": "minecraft:condition", "if_true": "minecraft:under_floor", "then_run": bed},
-        ]},
+        "then_run": in_bed,
     }
 
 

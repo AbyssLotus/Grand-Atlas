@@ -78,5 +78,6 @@ public final class ModWorldgen {
         MATERIAL_RULE_TYPES.register("rainbow", () -> RainbowBands.MAP_CODEC);
         MATERIAL_RULE_TYPES.register("cave_gate", () -> CaveGate.MAP_CODEC);
         MATERIAL_CONDITION_TYPES.register("noise_3d", () -> Noise3d.MAP_CODEC);
+        MATERIAL_CONDITION_TYPES.register("wet", () -> Wet.MAP_CODEC);
     }
 }

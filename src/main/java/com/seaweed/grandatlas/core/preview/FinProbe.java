@@ -18,12 +18,18 @@ public final class FinProbe {
     private FinProbe() {}
 
     public static void main(String[] args) throws Exception {
-        AtlasCore core = new AtlasCore(-2953816398943392853L);
+        long seed = -2953816398943392853L;
+        if (args.length > 0 && args[0].startsWith("seed=")) { // optional first argument: another world seed
+            seed = Long.parseLong(args[0].substring(5));
+            args = java.util.Arrays.copyOfRange(args, 1, args.length);
+        }
+        AtlasCore core = new AtlasCore(seed);
         if (args.length >= 3 && args[0].equals("at")) {
             // A line of columns from (x0, z0) to (x1, z1): heights and what shaped each.
             int x0 = Integer.parseInt(args[1]), z0 = Integer.parseInt(args[2]);
             int x1 = args.length >= 5 ? Integer.parseInt(args[3]) : x0, z1 = args.length >= 5 ? Integer.parseInt(args[4]) : z0;
-            int n = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / 8);
+            int step = args.length >= 6 ? Integer.parseInt(args[5]) : 8; // blocks between columns (optional 6th argument)
+            int n = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) / step);
             for (int k = 0; k <= n; k++) {
                 int x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n;
                 ColumnSample c = core.column(x, z);
@@ -31,6 +37,86 @@ public final class FinProbe {
                         c.site() == null ? "-" : c.site().kind(), c.micro() == null ? "-" : c.micro().kind);
                 System.out.print(core.drainage().explain(x, z, c.uncut()));
             }
+            return;
+        }
+        if (args.length >= 4 && args[0].equals("stack")) {
+            // Solid and air bands down a square of columns (the ground with its 3D roughness, before caves):
+            // finds floating shells over the surface. stack x z r
+            int cx = Integer.parseInt(args[1]), cz = Integer.parseInt(args[2]), r = Integer.parseInt(args[3]);
+            int shells = 0, cols = 0;
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int x = cx - r; x <= cx + r; x++) {
+                    ColumnSample c = core.column(x, z);
+                    cols++;
+                    StringBuilder sb = new StringBuilder();
+                    boolean solid = false;
+                    int runs = 0, top = (int) c.uncut() + 80;
+                    for (int y = top; y > c.uncut() - 80; y--) {
+                        boolean s = core.uncutDensity(c, x, y, z, true) > 0;
+                        if (s != solid) {
+                            sb.append(s ? " rock from " : " air from ").append(y);
+                            if (s) runs++;
+                            solid = s;
+                        }
+                    }
+                    if (runs > 1) {
+                        shells++;
+                        if (shells <= 12) System.out.printf("%d %d: uncut %.1f rough %.2f zone %s:%s%n", x, z, c.uncut(), c.roughness(), c.zone(), sb);
+                    }
+                }
+            }
+            System.out.printf("%d of %d columns have more than one band of rock (a shell over air)%n", shells, cols);
+            return;
+        }
+        if (args.length >= 1 && args[0].equals("wetcaves")) {
+            // SelfCheck's passages test (seed 11, every 23 blocks): where a cave opens in the cover under water.
+            AtlasCore c11 = new AtlasCore(11);
+            for (int z = -3000; z < 3000; z += 23) {
+                for (int x = -3000; x < 3000; x += 23) {
+                    ColumnSample c = c11.column(x, z);
+                    if (c.isOcean() || !(c.nearWater() || !Double.isNaN(c.water()))) continue;
+                    for (int y = c.surfaceY() - 25; y <= c.surfaceY(); y++) {
+                        double d = c11.passages().carve(c, x, y, z);
+                        if (d < 0) {
+                            System.out.printf("%d %d: opened at y %d (surface %d, height %.1f, water %.1f, nearWater %b, carve %.2f)%n",
+                                    x, z, y, c.surfaceY(), c.height(), c.water(), c.nearWater(), d);
+                            System.out.print(c11.drainage().explain(x, z, c.uncut()));
+                            break;
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if (args.length >= 2 && args[0].equals("density")) {
+            // How much river there is: a map of a square round the origin (land grey by height, river and
+            // lake water blue, sea dark) and the share of land columns under river water.
+            int r = args.length >= 3 ? Integer.parseInt(args[2]) : 4096, step = args.length >= 4 ? Integer.parseInt(args[3]) : 8, n = 2 * r / step;
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.util.concurrent.atomic.AtomicLong land = new java.util.concurrent.atomic.AtomicLong(), wet = new java.util.concurrent.atomic.AtomicLong(), nan = new java.util.concurrent.atomic.AtomicLong();
+            java.util.stream.IntStream.range(0, n).parallel().forEach(row -> {
+                for (int col = 0; col < n; col++) {
+                    ColumnSample c = core.column(-r + col * step, -r + row * step);
+                    if (Double.isNaN(c.height())) nan.incrementAndGet();
+                    int rgb;
+                    if (c.isOcean()) rgb = 0x1E3A5F;
+                    else {
+                        land.incrementAndGet();
+                        if (!Double.isNaN(c.water()) && c.water() > c.height() + 0.3) {
+                            wet.incrementAndGet();
+                            rgb = 0x3C8CFF;
+                        } else {
+                            int g = (int) Math.max(60, Math.min(235, 60 + (c.height() - 63) * 0.8));
+                            rgb = g << 16 | g << 8 | g;
+                        }
+                    }
+                    img.setRGB(col, row, rgb);
+                }
+            });
+            javax.imageio.ImageIO.write(img, "png", new File(args[1]));
+            System.out.printf("land columns under river or lake water: %.2f%% (%d of %d, every %d blocks over %d square)%n",
+                    100.0 * wet.get() / Math.max(1, land.get()), wet.get(), land.get(), step, 2 * r);
+            System.out.println("columns with no height (NaN): " + nan.get());
             return;
         }
         if (args.length >= 1 && args[0].equals("leaks")) {

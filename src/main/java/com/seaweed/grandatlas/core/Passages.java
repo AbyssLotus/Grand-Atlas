@@ -218,7 +218,19 @@ public final class Passages {
         double colWaterTop; // the highest water of any watered piece in the column (NaN: none)
         double sealBelow = Double.NaN; // at a water table's edge: no cave at or under this y (NaN: not an edge)
         // which of the column's first 64 candidates reach each 16-block band of height
-        final long[] ybins = new long[(1024 - AtlasCore.MIN_Y) / 16 + 1];
+        long[] ybins = new long[YBINS];
+
+        // Every column of the current chunk, kept once worked out. The game fills a chunk cell by cell,
+        // moving to another column almost every block, so a cache of the last column alone rebuilt it
+        // nearly every call: a quarter of all generation time (genBench profile, 2026-11-30). A column's
+        // state is set by stamp == gen; gen moves on with each new chunk.
+        int gen;
+        final int[] stamp = new int[256];
+        final Seg[][] colSegs = new Seg[256][];
+        final long[][] colBins = new long[256][];
+        final int[] colCounts = new int[256], colNoodleHi = new int[256];
+        final double[] colLos = new double[256], colHis = new double[256], colLake = new double[256],
+                colBed = new double[256], colSeal = new double[256], colWater = new double[256];
 
         void trim() {
             if (sharedSegs.get() > SEG_CAP) {
@@ -535,15 +547,26 @@ public final class Passages {
 
     // ---- worm bores
 
+    /**
+     * Shares a finished cell's list (the first one finished wins). Put in the shared map before it was
+     * filled, another worldgen thread read it half built: a ConcurrentModificationException in
+     * {@link #chunk} (seen in the bench, 2026-11-30), or a chunk quietly missing some of its caves.
+     */
+    private List<Seg> publish(java.util.Map<Long, List<Seg>> map, long key, List<Seg> list) {
+        List<Seg> had = map.putIfAbsent(key, list);
+        if (had != null) return had;
+        sharedSegs.addAndGet(list.size());
+        return list;
+    }
+
     private List<Seg> boreCell(Caches cc, int i, int j) {
         long key = key(i, j);
         List<Seg> list = cc.bores.get(key);
         if (list != null) return list;
         list = new ArrayList<>();
-        cc.bores.put(key, list);
-        sharedSegs.addAndGet(list.size());
+        // (published finished, by publish: other threads share the map)
         long h = GradientNoise.hash(boreSeed, i, j);
-        if (unit(h, 0) > 0.4) return list;
+        if (unit(h, 0) > 0.4) return publish(cc.bores, key, list);
         double x0 = (i + 0.2 + 0.6 * unit(h, 1)) * BORE_CELL, z0 = (j + 0.2 + 0.6 * unit(h, 2)) * BORE_CELL;
         ColumnSample top = core.column((int) Math.floor(x0), (int) Math.floor(z0));
         double r = 10 + 8 * unit(h, 5);
@@ -551,11 +574,11 @@ public final class Passages {
                 && dryAround(x0, z0, 160);
         double y = mouth ? top.height() + 6 : Math.min(top.height() - 50, 30);
         double floor = AtlasCore.MIN_Y + 45 + 30 * unit(h, 7);
-        if (y < floor + 100) return list;
+        if (y < floor + 100) return publish(cc.bores, key, list);
         SplittableRandomish rnd = new SplittableRandomish(h ^ 0xB0BEL);
         double forkAt = rnd.next() < 0.35 ? 300 + 900 * rnd.next() : -1;
         boreWalk(list, x0, y, z0, rnd.next() * 2 * Math.PI, r, floor, mouth ? top.height() - 45 : Double.MAX_VALUE, forkAt, x0, z0, h, 0);
-        return list;
+        return publish(cc.bores, key, list);
     }
 
     /**
@@ -619,10 +642,9 @@ public final class Passages {
         List<Seg> list = cc.rifts.get(key);
         if (list != null) return list;
         list = new ArrayList<>();
-        cc.rifts.put(key, list);
-        sharedSegs.addAndGet(list.size());
+        // (published finished, by publish: other threads share the map)
         long h = GradientNoise.hash(riftSeed, i, j);
-        if (unit(h, 0) > 0.3) return list;
+        if (unit(h, 0) > 0.3) return publish(cc.rifts, key, list);
         SplittableRandomish rnd = new SplittableRandomish(h);
         boolean great = rnd.next() < 1 / 12.0;
         double x = (i + 0.2 + 0.6 * rnd.next()) * RIFT_CELL, z = (j + 0.2 + 0.6 * rnd.next()) * RIFT_CELL;
@@ -687,7 +709,7 @@ public final class Passages {
             lr = r;
             lOpen = open;
         }
-        return list;
+        return publish(cc.rifts, key, list);
     }
 
     private boolean dryAround(double x, double z, double reach) {
@@ -1189,6 +1211,44 @@ public final class Passages {
         if (cc.chunkKey != ck) chunk(cc, x >> 4, z >> 4);
         cc.cx = x;
         cc.cz = z;
+        int idx = (x & 15) | ((z & 15) << 4);
+        if (cc.stamp[idx] == cc.gen) {
+            // Worked out already in this chunk: point the current-column fields at it.
+            cc.col = cc.colSegs[idx];
+            cc.ybins = cc.colBins[idx];
+            cc.colCount = cc.colCounts[idx];
+            cc.noodleHi = cc.colNoodleHi[idx];
+            cc.colLo = cc.colLos[idx];
+            cc.colHi = cc.colHis[idx];
+            cc.lakeLevel = cc.colLake[idx];
+            cc.lakeBed = cc.colBed[idx];
+            cc.sealBelow = cc.colSeal[idx];
+            cc.colWaterTop = cc.colWater[idx];
+            return;
+        }
+        if (cc.colSegs[idx] == null) {
+            cc.colSegs[idx] = new Seg[32];
+            cc.colBins[idx] = new long[YBINS];
+        }
+        cc.col = cc.colSegs[idx];
+        cc.ybins = cc.colBins[idx];
+        buildColumn(cc, x, z);
+        cc.colSegs[idx] = cc.col; // (it may have grown)
+        cc.colCounts[idx] = cc.colCount;
+        cc.colNoodleHi[idx] = cc.noodleHi;
+        cc.colLos[idx] = cc.colLo;
+        cc.colHis[idx] = cc.colHi;
+        cc.colLake[idx] = cc.lakeLevel;
+        cc.colBed[idx] = cc.lakeBed;
+        cc.colSeal[idx] = cc.sealBelow;
+        cc.colWater[idx] = cc.colWaterTop;
+        cc.stamp[idx] = cc.gen;
+    }
+
+    private static final int YBINS = (1024 - AtlasCore.MIN_Y) / 16 + 1;
+
+    /** Works out one column's candidate pieces, lake, seal and height bins into the current-column fields. */
+    private void buildColumn(Caches cc, int x, int z) {
         cc.colCount = 0;
         cc.lakeLevel = core.megaCaverns().water(x, z);
         cc.lakeBed = Double.isNaN(cc.lakeLevel) ? 0 : core.megaCaverns().floor(x, z);
@@ -1250,6 +1310,10 @@ public final class Passages {
     private void chunk(Caches cc, int chx, int chz) {
         cc.trim();
         cc.chunkKey = key(chx, chz);
+        if (++cc.gen == 0) { // wrapped: no stale stamp may match
+            java.util.Arrays.fill(cc.stamp, -1);
+            cc.gen = 1;
+        }
         cc.chunk.clear();
         double x0 = chx * 16, z0 = chz * 16, x1 = x0 + 16, z1 = z0 + 16;
         int i0 = GradientNoise.floor(x0 / CELL), j0 = GradientNoise.floor(z0 / CELL);

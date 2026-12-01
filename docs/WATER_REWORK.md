@@ -303,14 +303,45 @@ river water under ice, so they no longer leak. Aquifers stay out of the river's 
   - Not needed: aquifer pools by cavern lakes (the aquifer mixin already clears the caverns' band),
     bank plugs across chunk borders (they already cross).
   - Containment: 5 open faces, 2 walls in 96,854 columns (a fall's lip).
+- **River pass, 2026-11-30** (1.1.0):
+  - *Gorges on flat ground:* the routing troughs (test61) were cut everywhere, so rivers crossing a rise
+    cut through it; troughs are now only on flat ground (`flat` in `computeNodes`). Gorge share of the
+    sampled courses 41% → 4.7%.
+  - *Creeks in a ditch with grey walls:* bank height scales with the river (`bankRise(half)`, 0.6 for a
+    creek, 1.5 for a river), and the bed's gravel/sand surface needs `grandatlas:wet` (mc1211 `world/Wet`:
+    water over the column per the core) since biomes come in 4-block cells and a creek's river biome
+    spilled onto its banks. SteepRock measures slope from the water's surface where there is water.
+  - *"Rock bumps" through the water below falls* were a measuring error: a creek bows a couple of blocks
+    off its course line by design; RiverViews now samples the deepest column across the channel.
+  - *More rivers* (the user, 2026-11-17): `SOURCE` 4 → 2.5 and dry country's rain floor 0.1 → 0.3 (a
+    dry island needed 25 nodes of land for one stream). Fjord heads now need `FJORD_FLOW` 4 of catchment,
+    or every new stream near a cold coast became a fjord. River water on land, 16 km square every 8
+    blocks (`finProbe density <png> 8192 8`): 0.34% → 0.66%. Rivers are wider too (more rain upstream:
+    half 4.6 → 7.2 on one big river).
+  - Results: gaps 26-27 per ~15k wet points; containment 7 open faces in 12 spots (6 of them where a new
+    source creek stairs 150 blocks down a fjord head at 5997 -263: the face fall roll missed); bench
+    254 ms/chunk (no cost from the extra rivers). RiverViews' gorge figure is sample-bound: the new
+    sample lands on big rivers in high country (42%), the old courses give 7.3%.
+  - *NaN heights beside a free fall's face* (checkCore's passages test caught a cave "opening under
+    water" at seed 11, -2381 -125, where the height was NaN): the pool is picked at the wandered position
+    and the surface read at the true one, which can lie on the face (`surfAt` NaN). Falls back to the
+    pool's level; the bank hold's `Math.max` with a NaN is guarded too. 0 NaN columns on three seeds
+    (`finProbe seed=<n> density <png> 8192 4`, which also counts them). Likely in 1.0.x as well.
+  - *Not water, found on the way:* the shared cave cell maps (Passages bores and rifts) were published
+    before they were filled; fixed with `publish` (first finished wins).
+  - Open: a source creek down a fjord head wall should be a fall; salt marsh ground under estuary water
+    (-1840 5289); the river tour classifies an ocean coast as an estuary.
 
 # For the terrain pass (seen in game 2026-11-16, not water)
 
+- *Dropped by the user, 2026-11-30 (too rare):* the next two items. The reported spots no longer
+  exist (macros moved on 2026-11-23); the likely causes were caves keeping only vertical cover under
+  steep slopes and vanilla caves least damped just under high ground (`caveDamping`'s shell term).
 - **A second layer of mountain over a mountain**, a ~3-block gap of air between (3534 387 3433, 3480 345
   3466): looks like the 3D overhang/crag noise or the floater layer leaving a shell over the surface.
 - **Caves chopping mountains** without blending into them (the same area): cave carving opens the
   slope with hard edges.
-- **More rivers** (the user, 2026-11-17): rivers are long but sparse. Raise the river count, which
+- **More rivers** (the user, 2026-11-17; done 2026-11-30, see the river pass above): rivers are long but sparse. Raise the river count, which
   also leaves room for the capped sinking streams of the cave rework (docs/CAVE_RESEARCH.md,
   section 4).
 

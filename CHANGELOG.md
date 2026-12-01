@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0 — more rivers, faster world generation
+
+- **More rivers:** about twice as much river water on land. Streams start from smaller catchments, and
+  dry country and small islands get their own streams instead of almost none. Fjords still form only on
+  sizeable rivers, so cold coasts don't turn into a comb of them.
+- **Rivers:** fewer gorges where a river crosses flat ground (from 41% of the course to about 5%).
+  Creek banks are grass and dirt instead of grey gravel walls, and small creeks no longer sit in a deep
+  ditch: bank height now scales with the river's size.
+- **Fix:** beside some free-falling waterfalls a few columns had no ground height at all, which could leave
+  a hole or a broken column in the terrain.
+- **Fix:** a rare crash during world generation (a ConcurrentModificationException in the cave system)
+  when several threads generated chunks at once, which could also leave a chunk missing a few caves.
+- **Performance:** world generation uses about **36% less CPU per chunk**. The cave system now keeps the
+  work it has done for each column of a chunk instead of redoing it almost every block, and two of the
+  world's base fields are remembered instead of recalculated.
+- **Existing worlds:** rivers changed, so newly generated chunks next to old ones can show a seam where a
+  river or valley meets terrain made by an earlier version.
+- Tip: run **C2ME** alongside Grand Atlas. Without it, Minecraft's own chunk scheduler leaves most of
+  the CPU idle while generating.
+
 ## 1.0.1 — lower memory on servers and many-core machines
 
 - **Performance:** the set pieces' site cache (Hollows, Geodes, Titan's Graves, Aurora Vaults, the

@@ -35,6 +35,18 @@ Still to do for 1.2:
 
 ## Not yet assigned to a version
 
+- **Generation speed, pass 1** (2026-11-30): **CPU per chunk 405 → 260 ms (−36%), terrain identical**
+  (same block fingerprint before and after). Measured with `gradlew :mc1211:runGenBench` (debug/GenBench:
+  625 chunks up to features on a fresh world in `mc1211/run-bench`, with a flight recording; delete
+  `run-bench/bench` before each run).
+  - Passages kept only the last column, and the game hops columns almost every block, so it rebuilt
+    columns nearly every call: a quarter of all time. It now keeps the whole chunk's columns.
+  - WorldField's archipelago list and the field itself are remembered in small tables by cell or point.
+  - Without C2ME, the vanilla chunk scheduler leaves about 84% of the CPU idle, so the benchmark's wall time
+    mostly measures it; CPU per chunk is the figure for Grand Atlas itself.
+  - Left for a later pass: threads waiting on river-network tiles (`TileCache`, ~94 thread-seconds per
+    run), province blending (`ProvinceMosaic.nearest`, ~10%), room shapes (`Rooms`), the base noise.
+
 - **M8 integration: structures** (2026-11-23). `gradlew :mc1211:runStructureAudit` boots a server with the
   CreateAtlas pack's mods (mc1211/run-structures, not committed) and writes `grandatlas/structure_audit.txt`: for each of
   the 247 structures, its candidates in 25 windows over 12 km, how many land in its biomes and how many are built. It is
