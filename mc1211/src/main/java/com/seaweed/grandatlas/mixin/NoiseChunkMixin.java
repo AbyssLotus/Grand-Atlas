@@ -39,6 +39,17 @@ public abstract class NoiseChunkMixin implements com.seaweed.grandatlas.world.At
         grandatlas$core = CoreHandle.coreFrom(randomState);
     }
 
+    /**
+     * Structures' terrain adaptation, scaled to Grand Atlas's ground ({@link com.seaweed.grandatlas.world.BeardScale}):
+     * the marker the constructor adds to the final density, wrapped. Other worlds keep it as it is.
+     */
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "<init>", index = 1, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/levelgen/DensityFunctions;add(Lnet/minecraft/world/level/levelgen/DensityFunction;Lnet/minecraft/world/level/levelgen/DensityFunction;)Lnet/minecraft/world/level/levelgen/DensityFunction;"))
+    private net.minecraft.world.level.levelgen.DensityFunction grandatlas$scaleBeard(net.minecraft.world.level.levelgen.DensityFunction marker) {
+        return grandatlas$core != null && marker instanceof net.minecraft.world.level.levelgen.DensityFunctions.BeardifierOrMarker
+                ? new com.seaweed.grandatlas.world.BeardScale(marker) : marker;
+    }
+
     @Override
     public AtlasCore grandatlas$core() {
         return grandatlas$core;

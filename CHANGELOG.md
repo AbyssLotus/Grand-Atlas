@@ -8,6 +8,9 @@
 - **Rivers:** fewer gorges where a river crosses flat ground (from 41% of the course to about 5%).
   Creek banks are grass and dirt instead of grey gravel walls, and small creeks no longer sit in a deep
   ditch: bank height now scales with the river's size.
+- **Fix:** structures on slopes now blend into the ground. Minecraft's terrain adaptation (ground built
+  up under a structure, slopes cut away above it) was about a quarter as strong in Grand Atlas worlds,
+  so buildings such as IDAS's Haunted Manor stood on bare foundations over the drop.
 - **Fix:** beside some free-falling waterfalls a few columns had no ground height at all, which could leave
   a hole or a broken column in the terrain.
 - **Fix:** a rare crash during world generation (a ConcurrentModificationException in the cave system)

@@ -26,7 +26,7 @@ public final class RiverLook {
     /** name, x, y, z, yaw, pitch. */
     private static final List<Object[]> VIEWS = new ArrayList<>();
     private static volatile boolean found;
-    private static int t;
+    private static int t, start = -1;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
@@ -54,8 +54,9 @@ public final class RiverLook {
             s.execute(() -> find(s));
         }
         if (!found || t < 100) return;
-        int first = 100, every = 600; // 30 s a view: new chunks take a while to generate and draw
-        int k = (t - first) / every, phase = (t - first) % every;
+        if (start < 0) start = t; // views count from when the search finished (a structure search can take minutes)
+        int every = 600; // 30 s a view: new chunks take a while to generate and draw
+        int k = (t - start) / every, phase = (t - start) % every;
         if (k >= VIEWS.size()) {
             if (phase == 20) mc.stop();
             return;
@@ -84,6 +85,7 @@ public final class RiverLook {
                 VIEWS.add(new Object[] {"look_" + p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
                         Float.parseFloat(p[4]), Float.parseFloat(p[5])});
             }
+            lookStructures(server);
             VIEWS.add(0, VIEWS.get(0).clone());
             VIEWS.get(0)[0] = "warmup";
             found = true;
@@ -167,6 +169,37 @@ public final class RiverLook {
         if (warm != null) VIEWS.add(new Object[] {"warmup", warm[1], warm[2], warm[3], warm[4], warm[5]});
         for (Object[] b : best) if (b != null) VIEWS.add(b);
         found = true;
+    }
+
+    /**
+     * grandatlas.lookStructures = "id,id,...": views of the nearest start of each structure to the origin
+     * (grandatlas.riverX / riverZ), from the south and the west, 45 blocks out and 22 up.
+     */
+    private static void lookStructures(MinecraftServer server) {
+        String ids = System.getProperty("grandatlas.lookStructures");
+        if (ids == null || ids.isBlank()) return;
+        net.minecraft.server.level.ServerLevel level = server.overworld();
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(Integer.getInteger("grandatlas.riverX", 0), 0, Integer.getInteger("grandatlas.riverZ", 0));
+        for (String id : ids.split(",")) {
+            var holder = registry.getHolder(net.minecraft.resources.ResourceLocation.parse(id.trim()));
+            if (holder.isEmpty()) {
+                GrandAtlas.LOG.info("[river look] no structure {}", id);
+                continue;
+            }
+            var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(holder.get()), origin, 64, false);
+            if (found == null) {
+                GrandAtlas.LOG.info("[river look] {} not found near {}", id, origin);
+                continue;
+            }
+            net.minecraft.core.BlockPos p = found.getFirst();
+            AtlasCore core = CoreHandle.coreOf(level);
+            double y = core == null ? 100 : core.column(p.getX(), p.getZ()).height();
+            String name = id.trim().replace(':', '_');
+            GrandAtlas.LOG.info("[river look] {} at {} {} (ground {})", id, p.getX(), p.getZ(), String.format("%.1f", y));
+            VIEWS.add(new Object[] {"look_" + name + "_s", p.getX() + 0.5, y + 22, p.getZ() + 45.5, 180f, 20f});
+            VIEWS.add(new Object[] {"look_" + name + "_w", p.getX() - 44.5, y + 22, p.getZ() + 0.5, -90f, 20f});
+        }
     }
 
     private static void server(String command) {
