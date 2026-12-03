@@ -267,7 +267,12 @@ world, every block state on a 4-block grid hashed):
 | Run | Fingerprint | CPU per chunk |
 |---|---|---|
 | Before (1.1.0, 6ca1dc7) | `586d31957d544d58` | 286 ms |
-| After (floor API) | see the branch's commit message | |
+| After, first version | `586d31957d544d58` | 268 ms |
+| After, final (with the feature guard, spring and aquifer rules) | `586d31957d544d58` | 258 ms |
+
+Same fingerprint every time: the default terrain is block for block what it was. CPU per chunk moves
+by about 10% from run to run on this machine, so the timings show no cost, not a speed-up. (Each
+run on a fresh `run-bench/bench`, with `grandatlas:test_floor` loaded alongside but not generated.)
 
 ## Testing
 
@@ -278,10 +283,24 @@ world, every block state on a 4-block grid hashed):
   (delete `run-floor/floor` first), generates four strips across the rim and the square round the pad,
   and writes `run-floor/grandatlas/floor_check.txt`: salt (ground heights against the overworld's),
   void past the rim, underside against the plan, fluids open to the air, the pad's levelness, the
-  biomes at the surface, and the API's answers.
+  biomes at the surface, and the API's answers. Result on 2026-12-02 (373 chunks, 142 s):
+  - salt: 0 of 169 sample points share the overworld's ground height;
+  - void: 22,617 columns past the rim hold 1,802 blocks, all but 16 of them the leaves and logs of
+    trees by the edge leaning out (the 16: snow on those leaves);
+  - underside: in 3,687 of 3,750 columns within 400 of the rim the lowest block is within 3 of the
+    planned underside (mean error 0.7 blocks);
+  - fluids: none open toward the void, none within 59 blocks of the rim (447 open faces inside the
+    island, in its caves, as in any Grand Atlas world);
+  - pad: level at y 382 (the natural ground there is a mountain top), 1,793 points within one block;
+  - biomes: plains, meadow, grove, birch, old-growth birch, dark forest and forest only.
 - `gradlew :mc1211:runFloorLook` (client/FloorLook): joins `run/saves/floor-test` (a level.dat only),
   screenshots the test floor from the air at the rim, under it, on the ground by the rim and at the
-  pad, into `run/screenshots/floor_*.png`, then quits.
+  pad, into `run/screenshots/floor_*.png`, then quits. Looked at 2026-12-02: from the air the rim
+  reads as the edge of a floating island, rock faces rounding down to it; from under it, a rough
+  hanging bowl with points of rock, fading into the dark below. The pad at the centre landed on a
+  mountain top (its natural height, y 382), so it stands as a level top on a steep plinth. The wide
+  view from 400 up loaded nothing in its 30 seconds (too far out for the render distance) and needs
+  moving in.
 
 ## Limits and what's left
 
@@ -293,6 +312,9 @@ world, every block state on a 4-block grid hashed):
   WorldField's temperature and humidity, which every province choice reads.
 - **One fallback core.** Callers that hand the biome source a sampler that isn't the level's (some
   mods do) get the ordinary world's core; on a floor they'd see the overworld's biomes.
+- **Pads on steep ground.** A pad at the natural height on a summit or slope is a level top with a
+  short blend, so it stands on a plinth or sits in a cut. Give a pad its `y` and a wider `blend` where
+  the ground is steep, or place pads on gentler ground. Blending by slope is not done.
 - **Pads and water.** A lake's level is set by the land round it; a lake whose basin reaches a pad's
   band ends against the pad's raised edge rather than going round it. The river network avoids pads,
   but a lake can still touch one. Trees and plants grow on pads.
