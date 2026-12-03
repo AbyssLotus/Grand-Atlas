@@ -39,6 +39,26 @@ public abstract class AquiferMixin {
     /** The height band of the karst systems within reach (core/Karst), where aquifers place no fluid under the ground. */
     @Unique private int grandatlas$karstLo = 1, grandatlas$karstHi = 0;
 
+    /** A bounded floor's shape (core/Floor), or null in an ordinary world. */
+    @Unique private com.seaweed.grandatlas.core.Floor grandatlas$floor;
+    /** The underside of the last few columns asked (the generator walks a 4x4 cell column by column). */
+    @Unique private int[] grandatlas$underKeyX, grandatlas$underKeyZ;
+    @Unique private double[] grandatlas$under;
+    @Unique private boolean[] grandatlas$underSet;
+
+    @Unique
+    private double grandatlas$underside(int x, int z) {
+        int i = (x & 3) << 2 | (z & 3);
+        if (!grandatlas$underSet[i] || grandatlas$underKeyX[i] != x || grandatlas$underKeyZ[i] != z) {
+            // Within the rim's lip and falloff there's no sea either: all open below sea level there is air.
+            grandatlas$under[i] = grandatlas$floor.edge(x, z) < grandatlas$floor.reach() ? Double.POSITIVE_INFINITY : grandatlas$floor.underside(x, z);
+            grandatlas$underKeyX[i] = x;
+            grandatlas$underKeyZ[i] = z;
+            grandatlas$underSet[i] = true;
+        }
+        return grandatlas$under[i];
+    }
+
     @Inject(method = "computeSubstance", at = @At("HEAD"), cancellable = true)
     private void grandatlas$openSky(DensityFunction.FunctionContext context, double density, CallbackInfoReturnable<BlockState> cir) {
         if (density > 0.0) return;
@@ -61,6 +81,13 @@ public abstract class AquiferMixin {
                 // falls and floods (the user, 2026-11-12: "multiple lava and water leakages").
                 // Caverns hold only the lakes DeepWater gives them.
                 com.seaweed.grandatlas.core.AtlasCore core = ((com.seaweed.grandatlas.world.AtlasNoiseChunk) noiseChunk).grandatlas$core();
+                if (core.floor().bounded()) {
+                    grandatlas$floor = core.floor();
+                    grandatlas$underKeyX = new int[16];
+                    grandatlas$underKeyZ = new int[16];
+                    grandatlas$under = new double[16];
+                    grandatlas$underSet = new boolean[16];
+                }
                 double lo = Double.MAX_VALUE, hi = -Double.MAX_VALUE;
                 for (int z = minGridZ * 16 - 32; z <= z1 + 32; z += 8) {
                     for (int x = minGridX * 16 - 32; x <= x1 + 32; x += 8) {
@@ -93,6 +120,13 @@ public abstract class AquiferMixin {
             }
         }
         int y = context.blockY();
+        if (grandatlas$floor != null && y < com.seaweed.grandatlas.core.AtlasCore.SEA_LEVEL
+                && y < grandatlas$underside(context.blockX(), context.blockZ())) {
+            // Under a bounded floor (core/Floor) and past its rim: open sky, with no sea or lava filling it.
+            shouldScheduleFluidUpdate = false;
+            cir.setReturnValue(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            return;
+        }
         if (y >= grandatlas$dryLo && y <= grandatlas$dryHi) {
             shouldScheduleFluidUpdate = false;
             cir.setReturnValue(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());

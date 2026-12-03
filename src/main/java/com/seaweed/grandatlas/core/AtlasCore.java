@@ -92,6 +92,9 @@ public final class AtlasCore {
     private static final double TRANSITION = 260;
 
     private final long seed;
+    private final Floor floor;
+    /** The floor leaves out the sea's volcanic island chains (they'd stand on land where there's no sea). */
+    private final boolean noVolcanoes;
     private final WorldField world;
     private final ProvinceMosaic mosaic;
     private final MacroField macros;
@@ -118,8 +121,20 @@ public final class AtlasCore {
     private final Map<Macro, Macro.Terrain> innerTerrains = new IdentityHashMap<>();
 
     public AtlasCore(long seed) {
+        this(seed, FloorSpec.NONE);
+    }
+
+    /**
+     * A core for a dimension that asks for more than the world seed (docs/FLOOR_API.md): a bounded
+     * disc, pads, landforms left out. {@code seed} is already salted ({@link FloorSpec#coreSeed}).
+     * With {@link FloorSpec#NONE} every step below is the ordinary world's, unchanged.
+     */
+    public AtlasCore(long seed, FloorSpec spec) {
         this.seed = seed;
-        world = new WorldField(seed);
+        this.floor = new Floor(spec, seed);
+        this.noVolcanoes = spec.excludes("volcanic_chain");
+        // No sea: continentalness kept past the coast band, so there's no coast model either.
+        world = spec.oceans() ? new WorldField(seed) : new WorldField(seed, COAST_BAND + 0.02);
         ocean = new Ordinary.Ocean();
         Landform lowlands = new Ordinary.Lowlands(seed);
         DuneSea dunes = new DuneSea(seed);
@@ -129,18 +144,25 @@ public final class AtlasCore {
                 new MistyPeaks(seed), new VolcanicWastes(seed), new Silverwood(seed), new GlimmerVale(seed),
                 // M5 real-world wonders (appended, so provinces that can't hold them keep their landform)
                 new Tepui(seed), new RiftValley(seed), new RainbowMountains(seed));
-        mosaic = new ProvinceMosaic(GradientNoise.fork(seed, 50), PROVINCE_CELL, world, landforms, ocean, lowlands);
+        if (spec.exclude().isEmpty()) {
+            mosaic = new ProvinceMosaic(GradientNoise.fork(seed, 50), PROVINCE_CELL, world, landforms, ocean, lowlands);
+        } else {
+            // Landforms left out weigh nothing anywhere: a province picks among the rest (lowlands if none is left).
+            mosaic = new ProvinceMosaic(GradientNoise.fork(seed, 50), PROVINCE_CELL, world::at,
+                    (l, c) -> spec.excludes(l.id()) ? 0 : l.weight(c), landforms, ocean, lowlands);
+        }
         for (Landform l : landforms) {
             if (l instanceof Tepui t) t.bind(mosaic);
             if (l instanceof RiftValley r) r.bind(mosaic);
         } // the tepuis and rifts are laid out in the mosaic's warped space
-        macros = new MacroField(GradientNoise.fork(seed, 60), world,
-                List.of(new GreatPlateau(seed), new Massif(seed), new Basin(seed), new ElevatedMesa(seed),
-                        // the M2 expansion (2026-11-23)
-                        new Crater(seed), new Monolith(seed), new FaultBlock(seed), new ShatteredPlateau(seed),
-                        new GreatSinkhole(seed), new Horn(seed),
-                        // ... and its fantasy kinds
-                        new SpireCrown(seed), new CoiledPeak(seed), new SunderedLand(seed), new SkyPillar(seed)));
+        List<Macro> macroKinds = List.of(new GreatPlateau(seed), new Massif(seed), new Basin(seed), new ElevatedMesa(seed),
+                // the M2 expansion (2026-11-23)
+                new Crater(seed), new Monolith(seed), new FaultBlock(seed), new ShatteredPlateau(seed),
+                new GreatSinkhole(seed), new Horn(seed),
+                // ... and its fantasy kinds
+                new SpireCrown(seed), new CoiledPeak(seed), new SunderedLand(seed), new SkyPillar(seed));
+        if (!spec.exclude().isEmpty()) macroKinds = macroKinds.stream().filter(m -> !spec.excludes(m.id())).toList();
+        macros = new MacroField(GradientNoise.fork(seed, 60), world, macroKinds);
         for (Macro kind : macros.kinds()) {
             subMosaics.put(kind, subMosaic(kind));
             innerTerrains.put(kind, (px, pz, out) -> innerTerrain(kind, px, pz, out));
@@ -164,10 +186,17 @@ public final class AtlasCore {
         weird = GradientNoise.fork(seed, 14);
         micro = GradientNoise.fork(seed, 15);
         coastNoise = GradientNoise.fork(seed, 16);
+        // Pads with no level take the natural ground's (the land before rivers, without the pads).
+        if (!floor.pads().isEmpty()) floor.resolvePads((px, pz) -> sampleBase(px, pz).height());
     }
 
     public long seed() {
         return seed;
+    }
+
+    /** The dimension's floor shape and pads (docs/FLOOR_API.md); {@link Floor#active} is false in an ordinary world. */
+    public Floor floor() {
+        return floor;
     }
 
     public List<Landform> landforms() {
@@ -270,7 +299,9 @@ public final class AtlasCore {
                 .findFirst().orElse(landforms.get(0));
         // The desert landforms keep to warm country inside a macro too: a cold basin took dune seas
         // as readily as a hot one, sand beside the snow.
-        ProvinceMosaic.Weigher weigher = (l, c) -> kind.familyWeight(l, c) * warmOnly(l, c);
+        FloorSpec spec = floor.spec();
+        ProvinceMosaic.Weigher weigher = spec.exclude().isEmpty() ? (l, c) -> kind.familyWeight(l, c) * warmOnly(l, c)
+                : (l, c) -> spec.excludes(l.id()) ? 0 : kind.familyWeight(l, c) * warmOnly(l, c);
         return new ProvinceMosaic(GradientNoise.fork(seed, 70 + macros.kinds().indexOf(kind)), kind.subCell(),
                 context, weigher, landforms, ocean, fallback);
     }
@@ -321,6 +352,12 @@ public final class AtlasCore {
     }
 
     private ColumnSample sample(double x, double z, boolean rivers) {
+        // A bounded floor (core/Floor): well outside the rim there is nothing to work out.
+        double fe = Double.MAX_VALUE;
+        if (floor.bounded()) {
+            fe = floor.edge(x, z);
+            if (fe < -48) return voidSample(x, z, rivers);
+        }
         WorldField.Point wp = world.at(x, z);
         double cont = wp.continentalness();
         Scratch s = scratch.get();
@@ -347,7 +384,7 @@ public final class AtlasCore {
                 blend(mosaic, x, z, frame, s);
             }
             // A volcanic chain's cones (see WorldField.oceanIslands) stand over their islands' own relief.
-            double cone = world.volcano(x, z);
+            double cone = noVolcanoes ? 0 : world.volcano(x, z);
             if (cone > 0) {
                 s.relief += cone;
                 s.roughness = Math.max(s.roughness, 0.15);
@@ -608,6 +645,71 @@ public final class AtlasCore {
                 }
             }
         }
+        if (floor.active()) {
+            // A Floorbound floor's rim and pads (core/Floor, docs/FLOOR_API.md). Before the biome, so it
+            // sees the ground as it ends up.
+            if (!rivers) {
+                // The terrain before rivers, which the river network routes over: the edge is a wall and
+                // each pad a mound, so the rivers keep away from both.
+                if (fe < floor.reach() + 32) height = floor.rimWall(height, fe);
+                if (floor.padsReady()) {
+                    for (int i = 0; i < floor.pads().size(); i++) {
+                        FloorSpec.Pad p = floor.pads().get(i);
+                        double d = Math.hypot(x - p.x(), z - p.z());
+                        if (d < p.radius() + p.blend() + 48) height += 40 * smoothstep(p.radius() + p.blend() + 48, p.radius(), d);
+                    }
+                }
+                uncut = Math.max(uncut, height);
+            } else {
+                if (fe < floor.reach()) {
+                    double nh = floor.rimHeight(height, water, fe, x, z);
+                    if (fe < floor.falloff()) {
+                        // The falloff: dry, plain ground rounding off to the rim.
+                        uncut = nh;
+                        water = Double.NaN;
+                        site = null;
+                        feature = null;
+                        microWater = false;
+                        rock = 0;
+                        rough = Math.min(rough, 0.3);
+                        wall = null;
+                        shore = null;
+                    } else {
+                        uncut = Math.max(uncut, nh); // the lip: out of the water, which then ends against it
+                    }
+                    height = nh;
+                }
+                if (floor.padsReady()) {
+                    for (int i = 0; i < floor.pads().size(); i++) {
+                        FloorSpec.Pad p = floor.pads().get(i);
+                        double d = Math.hypot(x - p.x(), z - p.z());
+                        if (d >= p.radius() + p.blend()) continue;
+                        double k = d <= p.radius() ? 1 : smoothstep(p.radius() + p.blend(), p.radius(), d);
+                        double level = floor.padLevel(i);
+                        double nh = height + (level - height) * k;
+                        double nu = k >= 1 ? nh : Math.max(nh, uncut + (level - uncut) * k);
+                        if (water > height) {
+                            // Water reaching into the pad's band ends against ground just over it, as at the lip.
+                            nh = Math.max(nh, water + 1);
+                            nu = Math.max(nu, nh);
+                            water = Double.NaN;
+                        }
+                        height = nh;
+                        uncut = nu;
+                        rough *= 1 - k;
+                        rock *= 1 - k;
+                        nearWater = true; // no cave mouths opening in it
+                        if (k > 0.2) {
+                            site = null;
+                            feature = null;
+                            microWater = false;
+                            wall = null;
+                            shore = null;
+                        }
+                    }
+                }
+            }
+        }
         if (!(water > height)) {
             water = Double.NaN;
             wet = null;
@@ -688,6 +790,19 @@ public final class AtlasCore {
         return new ColumnSample(height, frame.datum(), relief, cont, t, w, mountain, erosion, weirdness, rough,
                 macro, macroZone, inside, landform, zone, transition, cellX, cellZ, biome,
                 Math.max(0, rock), rockInside, rockSize, water, nearWater, flowX, flowZ, spill, uncut, site, feature, wall, shore);
+    }
+
+    /**
+     * A column well outside a floor's rim (core/Floor): air in the world, so only a placeholder. In the
+     * world it lies under the rim, where the density cuts everything away anyway; for the river network
+     * (the terrain before rivers) it is high ground, so no river is routed off the edge.
+     */
+    private ColumnSample voidSample(double x, double z, boolean rivers) {
+        WorldField.Point wp = world.at(x, z);
+        double h = rivers ? floor.rimY() - 60 : 600;
+        return new ColumnSample(h, wp.datum(), 0, Math.max(0.2, wp.continentalness()), wp.temperature(), wp.humidity(), 0, 0.6, 0.3, 0,
+                null, MacroZone.NONE, 0, landforms.get(0), Zone.PLAIN, Transition.INTERIOR, 0, 0, BiomeKind.PLAINS,
+                0, 0, 0, Double.NaN, false, 0, 0, false, h, null, null, null, null);
     }
 
     private final java.util.concurrent.ConcurrentHashMap<Long, Object> plungePools = new java.util.concurrent.ConcurrentHashMap<>();

@@ -43,8 +43,16 @@ public final class WorldField {
     private static final double WIND_STEP = 1600;
 
     private final long warpX, warpZ, continents, belts, basins, undulation, temperature, humidity, abyss, seabed;
+    /** A world with no sea (a Floorbound floor, core/FloorSpec): the least continentalness anywhere, else NaN. */
+    private final double landMin;
 
     public WorldField(long seed) {
+        this(seed, Double.NaN);
+    }
+
+    /** {@code landMin}: no continentalness under this anywhere (NaN: the ordinary world, sea and all). */
+    public WorldField(long seed, double landMin) {
+        this.landMin = landMin;
         warpX = GradientNoise.fork(seed, 1);
         warpZ = GradientNoise.fork(seed, 2);
         continents = GradientNoise.fork(seed, 3);
@@ -81,6 +89,7 @@ public final class WorldField {
         double wx = warpedX(x, z), wz = warpedZ(x, z);
         // 4 octaves: the 5th (~500-block features) dug small sub-sea-level pockets just inland.
         double cont = oceanIslands(x, z, archipelago(x, z, continentalness(wx, wz, 4)));
+        if (!Double.isNaN(landMin)) cont = Math.max(cont, landMin); // no sea: the low ground stays land
         double interior = smoothstep(0.02, 0.3, cont);
         double belt = belt(wx, wz);
         double basin = smoothstep(0.58, 0.82, Fractal.fbm(basins, wx / 7000.0, wz / 7000.0, 3) * 0.5 + 0.5)

@@ -106,7 +106,9 @@ public final class Karst {
                 pieces.set(0);
             }
             MesoSite site = core.features().site(ci, cj);
-            Object built = site != null && site.kind() == MesoKind.SINKHOLE_FIELD ? build(site) : NONE;
+            // (On a Floorbound floor only wholly within it, clear of its rim and underside: core/Floor.)
+            Object built = site != null && site.kind() == MesoKind.SINKHOLE_FIELD
+                    && (!core.floor().active() || core.floor().holds(site.x(), site.z(), 520, ground(site.x(), site.z()) - 260)) ? build(site) : NONE;
             Object prev = systems.putIfAbsent(key, built);
             if (prev == null && built instanceof KarstSystem k) pieces.addAndGet(k.segs.size());
             o = prev != null ? prev : built;

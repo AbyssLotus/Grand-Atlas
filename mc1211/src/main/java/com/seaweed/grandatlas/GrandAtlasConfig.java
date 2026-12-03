@@ -10,6 +10,7 @@ public final class GrandAtlasConfig {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.DoubleValue BIOME_MODS_WEIGHT;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> BIOME_MODS_DENY;
+    private static final ModConfigSpec.BooleanValue OVERWORLD_ENABLED;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -22,7 +23,18 @@ public final class GrandAtlasConfig {
         BIOME_MODS_DENY = b.comment("Mods (\"biomesoplenty\") or single biomes (\"biomeswevegone:cypress_swamplands\") to leave out.")
                 .defineListAllowEmpty("deny", List.of(), () -> "", o -> o instanceof String);
         b.pop();
+        b.comment("Grand Atlas's own overworld (docs/FLOOR_API.md).").push("overworld");
+        OVERWORLD_ENABLED = b.comment("Grand Atlas ships an overworld (data/minecraft/dimension/overworld.json). Turn this off when another",
+                        "mod or a datapack brings its own overworld (Floorbound's Floor 1, say) and you want to be sure Grand",
+                        "Atlas's never wins, whatever the load order. Read as a world loads; with it off and no other overworld,",
+                        "the world preset's own overworld is used.")
+                .define("enabled", true);
+        b.pop();
         SPEC = b.build();
+    }
+
+    public static boolean overworldEnabled() {
+        return !SPEC.isLoaded() || OVERWORLD_ENABLED.get();
     }
 
     public static double biomeModsWeight() {

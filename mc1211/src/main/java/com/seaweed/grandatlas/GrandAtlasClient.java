@@ -54,6 +54,10 @@ public class GrandAtlasClient {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
                     e -> com.seaweed.grandatlas.client.DomusLook.tick());
         }
+        if (Boolean.getBoolean("grandatlas.floorLook")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
+                    e -> com.seaweed.grandatlas.client.FloorLook.tick());
+        }
         if (Boolean.getBoolean("grandatlas.riverLook")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
                     e -> com.seaweed.grandatlas.client.RiverLook.tick());

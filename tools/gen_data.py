@@ -682,14 +682,19 @@ def main():
         write(NOISE_SETTINGS, ns)
 
     # ---- the overworld itself: vanilla noise generator, our settings, our biome source.
-    write("data/minecraft/dimension/overworld.json", {
+    overworld = {
         "type": "minecraft:overworld",
         "generator": {
             "type": "minecraft:noise",
             "settings": "minecraft:overworld",
             "biome_source": {"type": "grandatlas:atlas", "biomes": dict(biome_kinds())},
         },
-    })
+    }
+    if LEGACY:
+        # 1.21.1: config overworld.enabled can leave it out, so another mod's overworld (Floorbound's
+        # Floor 1) is the only one, whatever the load order (world/OverworldCondition, docs/FLOOR_API.md).
+        overworld = {"neoforge:conditions": [{"type": "grandatlas:overworld_enabled"}], **overworld}
+    write("data/minecraft/dimension/overworld.json", overworld)
 
 
 def U(lo, hi):

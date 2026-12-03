@@ -4,11 +4,15 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.seaweed.grandatlas.GrandAtlas;
+import com.seaweed.grandatlas.api.FloorConfig;
 import com.seaweed.grandatlas.core.AtlasCore;
 import com.seaweed.grandatlas.core.BiomeKind;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
@@ -23,14 +27,29 @@ import net.minecraft.world.level.biome.Climate;
 /**
  * {@code grandatlas:atlas}: biomes come straight from the terrain core, so they always match
  * the landform underneath. The {@code biomes} table maps each {@link BiomeKind} id to a
- * biome. Any kind left out falls back to {@code plains}.
+ * biome. Any kind left out falls back to {@code plains}; leaving the whole table out gives every
+ * kind its default biome ({@link BiomeKind#defaultBiome}).
+ *
+ * <p>An optional {@code floor} makes the dimension a floor (docs/FLOOR_API.md): a seed salt, a
+ * bounded disc, a theme and pads. The shape, salt, pads and landforms go to the terrain core
+ * ({@code mixin/ChunkMapMixin}); the theme's biome list is applied here ({@link FloorBiomes}).
  */
 public final class AtlasBiomeSource extends BiomeSource {
+    /** Every kind's default biome: the table when a dimension gives none. */
+    private static final Map<String, ResourceLocation> DEFAULT_TABLE;
+
+    static {
+        Map<String, ResourceLocation> m = new LinkedHashMap<>();
+        for (BiomeKind kind : BiomeKind.values()) m.put(kind.id(), ResourceLocation.parse(kind.defaultBiome()));
+        DEFAULT_TABLE = java.util.Collections.unmodifiableMap(m);
+    }
+
     // 1.21.1: the table is read as ids and looked up here, not parsed as biomes, so an id that
     // only a backport mod supplies (Pale Garden, Sulfur Caves) can be missing without the whole
     // dimension failing to load. A missing one takes its stand-in below.
     public static final MapCodec<AtlasBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).fieldOf("biomes").forGetter(s -> s.ids),
+            Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).optionalFieldOf("biomes", DEFAULT_TABLE).forGetter(s -> s.ids),
+            FloorConfig.CODEC.optionalFieldOf("floor").forGetter(s -> s.floor),
             RegistryOps.retrieveGetter(Registries.BIOME)
     ).apply(i, AtlasBiomeSource::new));
 
@@ -41,9 +60,14 @@ public final class AtlasBiomeSource extends BiomeSource {
     private final Map<String, Holder<Biome>> table = new java.util.HashMap<>();
     private final EnumMap<BiomeKind, Holder<Biome>> byKind = new EnumMap<>(BiomeKind.class);
     private final Holder<Biome> fallback;
+    /** The floor this dimension is, from its JSON (a floor registered in code replaces it: {@link #useFloor}). */
+    private Optional<FloorConfig> floor;
+    /** The floor's biome theme, or null: everything allowed. */
+    private volatile @Nullable FloorBiomes theme;
 
-    public AtlasBiomeSource(Map<String, ResourceLocation> ids, HolderGetter<Biome> biomes) {
+    public AtlasBiomeSource(Map<String, ResourceLocation> ids, Optional<FloorConfig> floor, HolderGetter<Biome> biomes) {
         this.ids = ids;
+        this.floor = floor;
         for (Map.Entry<String, ResourceLocation> e : ids.entrySet()) {
             java.util.Optional<Holder.Reference<Biome>> found = biomes.get(ResourceKey.create(Registries.BIOME, e.getValue()));
             if (found.isEmpty() && STAND_INS.containsKey(e.getKey())) {
@@ -63,11 +87,32 @@ public final class AtlasBiomeSource extends BiomeSource {
             }
             byKind.put(kind, biome);
         }
+        floor.ifPresent(f -> theme = f.theme().limitsBiomes() ? new FloorBiomes(f.theme(), byKind) : null);
     }
 
     @Override
     protected MapCodec<? extends BiomeSource> codec() {
         return CODEC;
+    }
+
+    /** The floor this dimension is, if any (from JSON or code). */
+    public Optional<FloorConfig> floor() {
+        return floor;
+    }
+
+    /** A floor registered in code for this dimension (world/Floors), replacing any from JSON. */
+    void useFloor(FloorConfig config) {
+        floor = Optional.of(config);
+        theme = config.theme().limitsBiomes() ? new FloorBiomes(config.theme(), byKind) : null;
+        possible = null;
+    }
+
+    /** Works the floor's biome theme out against the server's biomes, as the dimension is built (world/Floors). */
+    void bindTheme(net.minecraft.core.Registry<Biome> registry) {
+        FloorBiomes t = theme;
+        if (t == null) return;
+        t.bind(registry, modded.all());
+        possible = null;
     }
 
     /** Other mods' biomes on our land (TerraBlender regions), filled in as the server starts. */
@@ -86,7 +131,11 @@ public final class AtlasBiomeSource extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return Stream.concat(byKind.values().stream(), modded.all().stream()).distinct();
+        Stream<Holder<Biome>> all = Stream.concat(byKind.values().stream(), modded.all().stream()).distinct();
+        FloorBiomes t = theme;
+        if (t == null) return all;
+        // Only the floor's own biomes (each one placed is mapped into the theme): fewer features to sort.
+        return all.map(t::map).distinct();
     }
 
     /** Rebuilt once the modded biomes are in (the game's own copy is worked out once, maybe earlier). */
@@ -117,11 +166,12 @@ public final class AtlasBiomeSource extends BiomeSource {
         }
         int x = QuartPos.toBlock(quartX), y = QuartPos.toBlock(quartY), z = QuartPos.toBlock(quartZ);
         BiomeKind kind = core.biomeAt(core.column(x, z), x, y, z);
+        FloorBiomes t = theme;
         ModdedBiomes m = modded;
         if (m != ModdedBiomes.NONE) {
             Holder<Biome> other = m.pick(kind, x, z);
-            if (other != null) return other;
+            if (other != null) return t == null ? other : t.map(other);
         }
-        return byKind.get(kind);
+        return t == null ? byKind.get(kind) : t.byKind(kind);
     }
 }

@@ -228,6 +228,12 @@ public final class SetPieces {
                 }
             }
         }
+        // A Floorbound floor (core/Floor): wholly on the floor, clear of its rim, underside and pads.
+        Floor floor = core.floor();
+        if (s.present && floor.active()) {
+            double reach = Math.max(s.maxX - s.minX, s.maxZ - s.minZ) / 2 + 32;
+            if (floor.spec().excludes("set_pieces") || !floor.holds((s.minX + s.maxX) / 2, (s.minZ + s.maxZ) / 2, reach, s.minY)) s.present = false;
+        }
         return s;
     }
 

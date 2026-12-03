@@ -1,4 +1,9 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "grandatlas:overworld_enabled"
+    }
+  ],
   "type": "minecraft:overworld",
   "generator": {
     "type": "minecraft:noise",

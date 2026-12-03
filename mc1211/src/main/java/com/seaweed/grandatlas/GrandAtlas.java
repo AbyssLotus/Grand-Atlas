@@ -68,8 +68,18 @@ public class GrandAtlas {
         ModWorldgen.FEATURE_TYPES.register(modBus);
         ModWorldgen.MATERIAL_RULE_TYPES.register(modBus);
         ModWorldgen.MATERIAL_CONDITION_TYPES.register(modBus);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class,
-                e -> com.seaweed.grandatlas.world.CoreHandle.release());
+        com.seaweed.grandatlas.world.OverworldCondition.CONDITIONS.register(modBus);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
+            com.seaweed.grandatlas.world.CoreHandle.release();
+            com.seaweed.grandatlas.world.Floors.release();
+        });
+        // The floorCheck dev run: generates the test floor and checks its shape (debug/FloorCheck), then stops.
+        if (Boolean.getBoolean("grandatlas.floorCheck")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
+                com.seaweed.grandatlas.debug.FloorCheck.run(e.getServer());
+                e.getServer().halt(false);
+            });
+        }
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, GrandAtlasConfig.SPEC);
         // Biome mods (M8): read their TerraBlender regions before the first chunk is generated.
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerAboutToStartEvent.class, e -> {

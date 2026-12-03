@@ -112,6 +112,8 @@ public final class MegaCaverns {
         if (s.y0 > top) s.y0 = top;
         if (s.y0 - s.height * 0.4 < AtlasCore.MIN_Y + 40) return s;
         if (core.setPieces().crowds(s.x, s.z, s.r * s.stretch * 1.5 + 60)) return s; // a set piece has this ground
+        Floor floor = core.floor(); // a Floorbound floor: wholly within it, over its underside (core/Floor)
+        if (floor.active() && (floor.spec().excludes("mega_caverns") || !floor.holds(s.x, s.z, s.r * s.stretch + 40, s.y0 - s.height * 0.4 - 24))) return s;
         s.present = true;
         lakes(s);
         return s;

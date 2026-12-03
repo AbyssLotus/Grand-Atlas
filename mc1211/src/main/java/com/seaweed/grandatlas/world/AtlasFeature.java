@@ -24,7 +24,12 @@ public interface AtlasFeature {
         return new Feature<>(NoneFeatureConfiguration.CODEC) {
             @Override
             public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-                return feature.place(context.level(), context.chunkGenerator(), context.random(), context.origin());
+                WorldGenLevel level = context.level();
+                // On a bounded floor (docs/FLOOR_API.md), near its rim or over a shallow underside: guarded
+                // so nothing is set in the void round it (world/FloorGuard). Ordinary worlds pass straight through.
+                com.seaweed.grandatlas.core.AtlasCore core = CoreHandle.coreOf(level.getLevel());
+                if (core != null && core.floor().bounded()) level = FloorGuard.wrap(level, core, context.origin());
+                return feature.place(level, context.chunkGenerator(), context.random(), context.origin());
             }
         };
     }

@@ -9,6 +9,7 @@
     "StructureMixin",
     "SpringFeatureMixin",
     "RandomStateMixin",
+    "ChunkMapMixin",
     "NoiseChunkMixin",
     "SurfaceContextMixin",
     "BeardifierMixin",

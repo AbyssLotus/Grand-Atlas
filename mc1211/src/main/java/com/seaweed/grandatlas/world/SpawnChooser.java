@@ -31,6 +31,11 @@ public final class SpawnChooser {
         if (core == null) return;
         try {
             BlockPos spot = find(core);
+            if (spot == null && core.floor().bounded()) {
+                // A bounded floor (docs/FLOOR_API.md): the game's own choice may well be out in the void, so the middle it is.
+                int cx = (int) Math.floor(core.floor().centerX()), cz = (int) Math.floor(core.floor().centerZ());
+                spot = new BlockPos(cx, core.column(cx, cz).surfaceY() + 1, cz);
+            }
             if (spot == null) return; // nothing suitable within reach: the game's choice stands
             event.getSettings().setSpawn(spot, 0f);
             event.setCanceled(true);
@@ -55,8 +60,12 @@ public final class SpawnChooser {
     private static BlockPos find(AtlasCore core) {
         BlockPos best = null;
         double bestScore = -1e9;
-        for (int x = -5040; x <= 5040; x += 48) {
-            for (int z = -5040; z <= 5040; z += 48) {
+        // On a bounded floor (docs/FLOOR_API.md) the search is over the floor, well in from its rim.
+        com.seaweed.grandatlas.core.Floor floor = core.floor();
+        int ox = floor.bounded() ? (int) floor.centerX() / 48 * 48 : 0, oz = floor.bounded() ? (int) floor.centerZ() / 48 * 48 : 0;
+        for (int x = ox - 5040; x <= ox + 5040; x += 48) {
+            for (int z = oz - 5040; z <= oz + 5040; z += 48) {
+                if (floor.bounded() && floor.edge(x, z) < floor.reach() + 96) continue;
                 ColumnSample c = core.column(x, z);
                 if (!Double.isNaN(c.water()) || c.height() < AtlasCore.SEA_LEVEL + 4 || c.height() > 150 || !pleasant(c.biome())) continue;
                 if (c.site() != null || c.rock() > 0 || c.wall() != null) continue;
@@ -83,7 +92,7 @@ public final class SpawnChooser {
                 }
                 double view = Math.min(3, (high - c.height()) / 70);
                 double fancy = c.biome() == BiomeKind.CHERRY_GROVE || c.biome() == BiomeKind.FLOWER_FOREST || c.biome() == BiomeKind.MEADOW ? 0.8 : 0;
-                double score = view + fancy - Math.hypot(x, z) / 1400 - slope;
+                double score = view + fancy - Math.hypot(x - ox, z - oz) / 1400 - slope;
                 if (score > bestScore) {
                     bestScore = score;
                     best = new BlockPos(x, c.surfaceY() + 1, z);

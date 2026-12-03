@@ -2,6 +2,7 @@ package com.seaweed.grandatlas.world;
 
 import com.seaweed.grandatlas.GrandAtlas;
 import com.seaweed.grandatlas.core.AtlasCore;
+import com.seaweed.grandatlas.core.FloorSpec;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nullable;
@@ -21,13 +22,27 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
  * ({@code mapAll}) returns a copy of itself bound to the core for that seed. The core seed is
  * drawn exactly as the 26.3 build draws it ({@code random.fromHashOf(grandatlas:core)}), so the
  * same world seed gives the same terrain on both versions.
+ *
+ * <p>A dimension may also bring a floor spec (docs/FLOOR_API.md: a seed salt, a bounded disc, pads,
+ * landforms left out), from its biome source's {@code floor} or from code
+ * ({@code api/GrandAtlasFloors.register}). {@code mixin/ChunkMapMixin} hands it over as the
+ * dimension's random state is built; cores are kept per (core seed, spec). With no spec the core
+ * is the ordinary world's, seed and all.
  */
 public final class CoreHandle {
     private CoreHandle() {}
 
     private static final ResourceLocation SEED_ID = ResourceLocation.fromNamespaceAndPath(GrandAtlas.MOD_ID, "core");
-    private static final Map<Long, AtlasCore> CORES = new ConcurrentHashMap<>();
+    /** Cores by core seed and floor spec: dimensions with the same salt and shape share one. */
+    private record Key(long seed, FloorSpec spec) {}
+    private static final Map<Key, AtlasCore> CORES = new ConcurrentHashMap<>();
     private static final ThreadLocal<PositionalRandomFactory> WIRING = new ThreadLocal<>();
+    /**
+     * The floor spec of the dimension whose random state is about to be built on this thread
+     * ({@code mixin/ChunkMapMixin}, docs/FLOOR_API.md), and of the wiring in progress.
+     */
+    private static final ThreadLocal<FloorSpec> PENDING = new ThreadLocal<>();
+    private static final ThreadLocal<FloorSpec> WIRING_SPEC = new ThreadLocal<>();
     /** The core a Grand Atlas function bound to during the wiring in progress on this thread, if one did. */
     private static final ThreadLocal<AtlasCore> WIRED = new ThreadLocal<>();
     private static volatile @Nullable AtlasCore last;
@@ -37,15 +52,27 @@ public final class CoreHandle {
         @Nullable AtlasCore boundCore();
     }
 
+    /**
+     * Called just before a dimension's random state is built ({@code mixin/ChunkMapMixin}), with that
+     * dimension's floor spec, or null for none; {@link #pending(FloorSpec) pending(null)} after.
+     */
+    public static void pending(@Nullable FloorSpec spec) {
+        if (spec == null) PENDING.remove();
+        else PENDING.set(spec);
+    }
+
     /** Called by the mixin as a world's noise router starts being wired, on that thread. */
     public static void beginWiring(PositionalRandomFactory random) {
         WIRING.set(random);
+        FloorSpec spec = PENDING.get();
+        WIRING_SPEC.set(spec != null ? spec : FloorSpec.NONE);
         WIRED.remove();
     }
 
     /** Ends the wiring; returns the core this world's functions bound to, or null if none of ours were in its router. */
     public static @Nullable AtlasCore endWiring() {
         WIRING.remove();
+        WIRING_SPEC.remove();
         AtlasCore core = WIRED.get();
         WIRED.remove();
         return core;
@@ -55,13 +82,21 @@ public final class CoreHandle {
     public static @Nullable AtlasCore wiring() {
         PositionalRandomFactory random = WIRING.get();
         if (random == null) return null;
-        long seed = random.fromHashOf(SEED_ID).nextLong();
-        AtlasCore core = CORES.get(seed);
+        FloorSpec spec = WIRING_SPEC.get();
+        if (spec == null) spec = FloorSpec.NONE;
+        // Without a salt the seed is exactly the old one (FloorSpec.coreSeed), so ordinary worlds keep their terrain.
+        long seed = spec.coreSeed(random.fromHashOf(SEED_ID).nextLong());
+        Key key = new Key(seed, spec);
+        AtlasCore core = CORES.get(key);
         if (core == null) {
-            core = CORES.computeIfAbsent(seed, AtlasCore::new);
-            GrandAtlas.LOG.info("Grand Atlas core seed {}", seed);
+            FloorSpec s = spec;
+            core = CORES.computeIfAbsent(key, k -> new AtlasCore(k.seed(), s));
+            if (spec.isNone()) GrandAtlas.LOG.info("Grand Atlas core seed {}", seed);
+            else GrandAtlas.LOG.info("Grand Atlas core seed {} (floor: {})", seed, spec);
         }
-        last = core;
+        // The fallback for foreign callers stays the ordinary world's core once there is one, whatever
+        // floors are wired after it.
+        if (spec.isNone() || last == null || !last.floor().spec().isNone()) last = core;
         WIRED.set(core);
         return core;
     }

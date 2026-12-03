@@ -102,6 +102,14 @@ neoForge {
             systemProperty 'grandatlas.genBench', 'true'
             jvmArgument '-XX:StartFlightRecording=filename=gen.jfr,settings=profile,dumponexit=true'
         }
+        // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops
+        // (debug/FloorCheck, docs/FLOOR_API.md). Its own game folder; delete run-floor/floor before each run.
+        floorCheck {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-floor')
+            systemProperty 'grandatlas.floorCheck', 'true'
+        }
         // Generates falls of the deep network on fresh ground, lets fluids run, reports, stops (debug/DeepCheck).
         deepCheck {
             server()
@@ -189,6 +197,14 @@ neoForge {
             programArgument 'surface-test'
             systemProperty 'grandatlas.macroLook', 'true'
         }
+        // Screenshots the floor API's test dimension from fixed viewpoints: the rim and underside from the
+        // air, the pad (client/FloorLook), then quits. Recreate run/saves/floor-test (level.dat only) before each run.
+        floorLook {
+            client()
+            programArgument '--quickPlaySingleplayer'
+            programArgument 'floor-test'
+            systemProperty 'grandatlas.floorLook', 'true'
+        }
         look {
             client()
             programArgument '--quickPlayMultiplayer'
@@ -253,6 +269,8 @@ tasks.named('processResources', ProcessResources).configure {
         ['styx', 'outer_sea', 'landing_shore', 'the_gate', 'asphodel_meadows', 'persephone_grove', 'lethe_springs',
          'cocytus', 'phlegethon', 'tartarus', 'black_plateau', 'elysium', 'acheron_swamp', 'the_entrance',
          'encircling_peaks'].each { exclude "data/grandatlas/worldgen/biome/${it}.json" }
+        // The floor API's test dimension (docs/FLOOR_API.md) is for test builds only.
+        exclude 'data/grandatlas/dimension/test_floor.json'
     }
 }
 

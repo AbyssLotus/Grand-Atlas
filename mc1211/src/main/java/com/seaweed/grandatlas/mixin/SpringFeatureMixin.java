@@ -30,6 +30,16 @@ public abstract class SpringFeatureMixin {
         BlockPos origin = context.origin();
         AtlasCore core = CoreHandle.coreOf(level.getLevel());
         if (core == null) return;
+        com.seaweed.grandatlas.core.Floor floor = core.floor();
+        if (floor.bounded()) {
+            // A bounded floor (docs/FLOOR_API.md): no spring by the rim or near the underside, where it would
+            // pour into the open air round the island.
+            double e = floor.edge(origin.getX() + 0.5, origin.getZ() + 0.5);
+            if (e < floor.reach() || origin.getY() < floor.underside(origin.getX() + 0.5, origin.getZ() + 0.5) + com.seaweed.grandatlas.core.Floor.SHELL + 24) {
+                cir.setReturnValue(false);
+                return;
+            }
+        }
         if (origin.getY() <= core.column(origin.getX(), origin.getZ()).surfaceY() + 2) return;
         if ((GradientNoise.mix(GradientNoise.hash(0x5F121L, origin.getX(), origin.getY(), origin.getZ())) & 7) != 0) cir.setReturnValue(false);
     }

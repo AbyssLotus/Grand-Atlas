@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:overworld",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "minecraft:overworld",
+    "biome_source": {
+      "type": "grandatlas:atlas",
+      "floor": {
+        "salt": "test",
+        "shape": {
+          "type": "disc",
+          "center_x": 0,
+          "center_z": 0,
+          "radius": 2000,
+          "falloff": 96
+        },
+        "theme": {
+          "biomes": ["#minecraft:is_forest", "minecraft:plains", "minecraft:meadow"],
+          "exclude": ["volcanic_wastes", "volcanic_chain"],
+          "oceans": false
+        },
+        "pads": [
+          {"x": 0, "z": 0, "radius": 48}
+        ]
+      }
+    }
+  }
+}

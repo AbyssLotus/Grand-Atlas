@@ -70,11 +70,20 @@ public abstract class StructureMixin {
         AtlasCore core = CoreHandle.coreFrom(randomState);
         if (core == null) return;
         BoundingBox b = start.getBoundingBox();
-        if (!core.setPieces().guarded(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ())) return;
+        // A Floorbound floor (core/Floor, docs/FLOOR_API.md): pieces past its rim, through its underside or
+        // on a landmark pad are left out too, the same way.
+        com.seaweed.grandatlas.core.Floor floor = core.floor();
+        boolean onFloor = !floor.active() || floor.holdsBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxZ());
+        if (onFloor && !core.setPieces().guarded(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ())) return;
+        if (!onFloor && start.getStructure().step() == net.minecraft.world.level.levelgen.GenerationStep.Decoration.SURFACE_STRUCTURES) {
+            cir.setReturnValue(StructureStart.INVALID_START); // half a village is worse than none: the whole of it goes
+            return;
+        }
         java.util.List<net.minecraft.world.level.levelgen.structure.StructurePiece> kept = new java.util.ArrayList<>();
         for (net.minecraft.world.level.levelgen.structure.StructurePiece piece : start.getPieces()) {
             BoundingBox pb = piece.getBoundingBox();
-            if (!core.setPieces().guarded(pb.minX(), pb.minY(), pb.minZ(), pb.maxX(), pb.maxY(), pb.maxZ())) kept.add(piece);
+            if (!core.setPieces().guarded(pb.minX(), pb.minY(), pb.minZ(), pb.maxX(), pb.maxY(), pb.maxZ())
+                    && (onFloor || floor.holdsBox(pb.minX(), pb.minY(), pb.minZ(), pb.maxX(), pb.maxZ()))) kept.add(piece);
         }
         if (kept.size() == start.getPieces().size()) return;
         cir.setReturnValue(kept.isEmpty() ? StructureStart.INVALID_START

@@ -43,7 +43,8 @@ public final class GrandCaves implements DensityFunction, CoreHandle.CoreFunctio
     // largest single cost left in chunk generation (profiled 2026-11-10 on 26.3).
     private static final int NEAR = 1, MEGA = 2, FINE_NONE = 4;
 
-    private record Col(ColumnSample column, int flags, int passLo, int passHi) {}
+    /** {@code under}: on a bounded floor, air below this (core/Floor: the underside, or everything outside the rim). */
+    private record Col(ColumnSample column, int flags, int passLo, int passHi, int under) {}
 
     private final Mode mode;
     private final @Nullable AtlasCore core;
@@ -65,7 +66,12 @@ public final class GrandCaves implements DensityFunction, CoreHandle.CoreFunctio
                 f |= FINE_NONE;
             }
             boolean fine = mode == Mode.FINE;
-            return new Col(c.column(x, z), f, fine ? c.passages().lowest(x, z) : 0, fine ? c.passages().highest(x, z) : 0);
+            int under = Integer.MIN_VALUE;
+            if (fine && c.floor().bounded()) {
+                double u = c.floor().underside(x, z);
+                under = u > AtlasCore.MAX_Y ? Integer.MAX_VALUE : (int) Math.ceil(Math.max(u, AtlasCore.MIN_Y - 1));
+            }
+            return new Col(c.column(x, z), f, fine ? c.passages().lowest(x, z) : 0, fine ? c.passages().highest(x, z) : 0, under);
         });
     }
 
@@ -78,6 +84,7 @@ public final class GrandCaves implements DensityFunction, CoreHandle.CoreFunctio
     public double compute(FunctionContext context) {
         int x = context.blockX(), z = context.blockZ();
         Col col = columns.get(x, z);
+        if (context.blockY() < col.under) return -64; // under a floor's underside, or past its rim: air
         return value(CoreHandle.require(core), col.column, x, context.blockY(), z, col.flags, col.passLo, col.passHi);
     }
 

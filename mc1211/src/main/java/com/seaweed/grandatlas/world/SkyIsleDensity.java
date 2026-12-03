@@ -2,6 +2,7 @@ package com.seaweed.grandatlas.world;
 
 import com.mojang.serialization.MapCodec;
 import com.seaweed.grandatlas.core.AtlasCore;
+import com.seaweed.grandatlas.core.Floor;
 import com.seaweed.grandatlas.core.SkyIsles;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -13,13 +14,20 @@ import net.minecraft.world.level.levelgen.DensityFunction;
  * density takes the larger of the world's own and this, outside every cut, so a river or cave
  * under an isle never holes it. Per block, not interpolated; columns with no isle over them
  * answer at once from the per-column table.
+ *
+ * <p>On a bounded floor (core/Floor) it also holds the floor's underside shut: the few blocks over
+ * the underside are solid whatever the caves did there, so no cave opens out of the bottom of the
+ * island ({@link Floor#SHELL}).
  */
 public final class SkyIsleDensity implements DensityFunction, CoreHandle.CoreFunction {
     public static final MapCodec<SkyIsleDensity> MAP_CODEC = MapCodec.unit(SkyIsleDensity::new);
     public static final KeyDispatchDataCodec<SkyIsleDensity> CODEC = KeyDispatchDataCodec.of(MAP_CODEC);
 
+    /** A column's isles, and the floor's solid shell over its underside ({@code shellLo > shellHi}: none). */
+    private record Col(List<SkyIsles.Isle> isles, int shellLo, int shellHi) {}
+
     private final @Nullable AtlasCore core;
-    private final PerColumn<List<SkyIsles.Isle>> columns;
+    private final PerColumn<Col> columns;
 
     public SkyIsleDensity() {
         this(null);
@@ -27,7 +35,19 @@ public final class SkyIsleDensity implements DensityFunction, CoreHandle.CoreFun
 
     private SkyIsleDensity(@Nullable AtlasCore core) {
         this.core = core;
-        this.columns = new PerColumn<>((x, z) -> CoreHandle.require(this.core).skyIsles().near(x, z));
+        this.columns = new PerColumn<>((x, z) -> {
+            AtlasCore c = CoreHandle.require(this.core);
+            List<SkyIsles.Isle> isles = c.skyIsles().near(x, z);
+            int lo = 1, hi = 0;
+            if (c.floor().bounded()) {
+                double u = c.floor().underside(x, z);
+                if (u < AtlasCore.MAX_Y && u > AtlasCore.MIN_Y) {
+                    lo = (int) Math.ceil(u);
+                    hi = Math.min(lo + (int) Floor.SHELL, c.column(x, z).surfaceY() - 3);
+                }
+            }
+            return new Col(isles, lo, hi);
+        });
     }
 
     @Override
@@ -37,10 +57,11 @@ public final class SkyIsleDensity implements DensityFunction, CoreHandle.CoreFun
 
     @Override
     public double compute(FunctionContext context) {
-        int x = context.blockX(), z = context.blockZ();
-        List<SkyIsles.Isle> isles = columns.get(x, z);
-        if (isles.isEmpty()) return SkyIsles.NONE;
-        return CoreHandle.require(core).skyIsles().density(isles, x, context.blockY(), z);
+        int x = context.blockX(), y = context.blockY(), z = context.blockZ();
+        Col col = columns.get(x, z);
+        double shell = y >= col.shellLo && y <= col.shellHi ? 1.0 : SkyIsles.NONE;
+        if (col.isles.isEmpty()) return shell;
+        return Math.max(shell, CoreHandle.require(core).skyIsles().density(col.isles, x, y, z));
     }
 
     @Override

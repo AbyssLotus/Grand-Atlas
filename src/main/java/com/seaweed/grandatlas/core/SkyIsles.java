@@ -62,6 +62,9 @@ public final class SkyIsles {
         double cx = (i + 0.3 + 0.4 * unit(h, 1)) * CELL, cz = (j + 0.3 + 0.4 * unit(h, 2)) * CELL;
         if (core.world().at(cx, cz).continentalness() < 0.08) return EMPTY; // over land, not the open sea
         double r = 110 + 190 * unit(h, 3);
+        // A Floorbound floor: the whole flock over it (the small isles reach about 2r out), clear of the rim (core/Floor).
+        Floor floor = core.floor();
+        if (floor.active() && (floor.spec().excludes("sky_isles") || !floor.holds(cx, cz, 2.1 * r + 70, 1e9))) return EMPTY;
         // Clear of the ground under it, mountains included.
         double ground = 0;
         for (int k = 0; k < 9; k++) {
