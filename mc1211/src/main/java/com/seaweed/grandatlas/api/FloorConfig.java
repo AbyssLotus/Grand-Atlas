@@ -27,10 +27,17 @@ import java.util.Optional;
  * @param shape the bounded disc, or empty for an endless world
  * @param theme biomes and landforms allowed
  * @param pads  level ground kept for landmarks
+ * @param regions the floor's regions (docs/REGIONS_PLAN.md), or empty for none
  */
-public record FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, FloorTheme theme, List<FloorPad> pads) {
+public record FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, FloorTheme theme, List<FloorPad> pads,
+                          Optional<FloorRegions> regions) {
     public FloorConfig {
         pads = List.copyOf(pads);
+    }
+
+    /** A floor without regions (the 1.1 form, kept so code written against it still builds). */
+    public FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, FloorTheme theme, List<FloorPad> pads) {
+        this(salt, shape, theme, pads, Optional.empty());
     }
 
     /** A number as it is, a string by its hash. */
@@ -41,7 +48,8 @@ public record FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, Floor
             SALT.optionalFieldOf("salt").forGetter(FloorConfig::salt),
             FloorShape.CODEC.optionalFieldOf("shape").forGetter(FloorConfig::shape),
             FloorTheme.CODEC.optionalFieldOf("theme", FloorTheme.ANY).forGetter(FloorConfig::theme),
-            FloorPad.CODEC.listOf().optionalFieldOf("pads", List.of()).forGetter(FloorConfig::pads)
+            FloorPad.CODEC.listOf().optionalFieldOf("pads", List.of()).forGetter(FloorConfig::pads),
+            FloorRegions.CODEC.optionalFieldOf("regions").forGetter(FloorConfig::regions)
     ).apply(i, FloorConfig::new));
 
     /**
@@ -67,6 +75,7 @@ public record FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, Floor
         private Optional<FloorShape> shape = Optional.empty();
         private FloorTheme theme = FloorTheme.ANY;
         private final List<FloorPad> pads = new ArrayList<>();
+        private Optional<FloorRegions> regions = Optional.empty();
 
         private Builder() {}
 
@@ -99,8 +108,14 @@ public record FloorConfig(Optional<Long> salt, Optional<FloorShape> shape, Floor
             return this;
         }
 
+        /** The floor's regions (docs/REGIONS_PLAN.md). */
+        public Builder regions(FloorRegions regions) {
+            this.regions = Optional.of(regions);
+            return this;
+        }
+
         public FloorConfig build() {
-            return new FloorConfig(salt, shape, theme, pads);
+            return new FloorConfig(salt, shape, theme, pads, regions);
         }
     }
 }

@@ -47,6 +47,7 @@ public final class SelfCheck {
         mesoSites();
         passages();
         megaCaverns();
+        regions();
         if (failures > 0) {
             System.err.println(failures + " check(s) failed");
             System.exit(1);
@@ -57,6 +58,51 @@ public final class SelfCheck {
     private static void check(boolean ok, String what) {
         System.out.println((ok ? "  ok    " : "  FAIL  ") + what);
         if (!ok) failures++;
+    }
+
+    /**
+     * Regions (docs/REGIONS_PLAN.md, phase R1): on a 2 km test floor, two builds give the same map; over
+     * many floors every guaranteed region is placed, none closest-fit-forced past what its land allows
+     * is counted; no region reaches the lip or a pad it doesn't sit on, and every child lies in its parent.
+     */
+    private static void regions() {
+        int seeds = Integer.getInteger("grandatlas.regionSeeds", 24);
+        com.seaweed.grandatlas.core.region.RegionMap first = null;
+        boolean same = true;
+        int missing = 0, closest = 0, offFloor = 0, onPads = 0, outsideParent = 0, total = 0, sockets = 0, floors = 0;
+        for (int s = 0; s < seeds; s++) {
+            AtlasCore core = new AtlasCore(1000 + s, com.seaweed.grandatlas.core.region.TestRegions.floor(s));
+            com.seaweed.grandatlas.core.region.RegionMap map = com.seaweed.grandatlas.core.region.TestRegions.build(core);
+            floors++;
+            if (s == 0) {
+                first = map;
+                AtlasCore again = new AtlasCore(1000, com.seaweed.grandatlas.core.region.TestRegions.floor(0));
+                same = com.seaweed.grandatlas.core.region.TestRegions.build(again).digest() == map.digest();
+            }
+            for (String note : map.notes()) {
+                if (note.contains("found no room")) missing++;
+                if (note.contains("closest fit")) closest++;
+            }
+            Floor floor = core.floor();
+            for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
+                total++;
+                for (int k = 0; k < 16; k++) {
+                    double t = k * Math.PI / 8;
+                    double c = Math.cos(r.angle()), sn = Math.sin(r.angle());
+                    double lu = Math.cos(t) * r.a(), lv = Math.sin(t) * r.b();
+                    double px = r.x() + lu * c - lv * sn, pz = r.z() + lu * sn + lv * c;
+                    if (floor.edge(px, pz) < floor.reach()) offFloor++;
+                    if (r.def().onPad() < 0 && r.parent() < 0) {
+                        for (FloorSpec.Pad p : floor.pads()) if (Math.hypot(px - p.x(), pz - p.z()) < p.radius() + p.blend()) onPads++;
+                    }
+                    if (r.parent() >= 0 && map.get(r.parent()).inside(px, pz) > 1.0) outsideParent++;
+                }
+            }
+            sockets += map.sockets().size();
+        }
+        check(same && missing == 0 && offFloor == 0 && onPads == 0 && outsideParent == 0, String.format(
+                "regions: %d floors, %d regions, %d sockets; same map twice %s; guarantees with no room %d, by closest fit %d; edge points past the lip %d, on pads %d, outside parent %d",
+                floors, total, sockets, same, missing, closest, offFloor, onPads, outsideParent));
     }
 
     private static boolean same(ColumnSample a, ColumnSample b) {

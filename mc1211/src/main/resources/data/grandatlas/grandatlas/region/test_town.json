@@ -1,0 +1,4 @@
+{
+  "size": 90, "aspect": 1.0, "on_pad": 0, "reserve": true, "overlap": "any",
+  "sockets": [ { "name": "town_center", "on": "center" }, { "name": "building_lot", "count": 4 } ]
+}

@@ -1,0 +1,1 @@
+{ "size": [30, 50], "aspect": [0.6, 1.0], "children": [ { "region": "grandatlas:test_dungeon" } ] }

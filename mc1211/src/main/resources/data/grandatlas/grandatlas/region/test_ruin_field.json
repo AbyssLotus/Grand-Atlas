@@ -1,0 +1,5 @@
+{
+  "size": [60, 120], "aspect": [0.5, 1.0],
+  "land": { "water": "avoid", "slope": [0, 0.4] },
+  "sockets": [ { "name": "ruin", "count": 3 } ]
+}

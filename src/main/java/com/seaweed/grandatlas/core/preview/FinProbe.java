@@ -39,6 +39,36 @@ public final class FinProbe {
             }
             return;
         }
+        if (args.length >= 2 && args[0].equals("regions")) {
+            // The test region map (core/region/TestRegions) on test floors: a PNG of the first, and over
+            // `seeds` floors how many guarantees found room. regions <png> [seeds]
+            int seeds = args.length >= 3 ? Integer.parseInt(args[2]) : 1;
+            int missing = 0, closest = 0, regionsTotal = 0;
+            long t0 = System.nanoTime();
+            for (int s = 0; s < seeds; s++) {
+                AtlasCore fc = new AtlasCore(1000 + s, com.seaweed.grandatlas.core.region.TestRegions.floor(s));
+                com.seaweed.grandatlas.core.region.RegionMap map = com.seaweed.grandatlas.core.region.TestRegions.build(fc);
+                regionsTotal += map.regions().size();
+                for (String note : map.notes()) {
+                    if (note.contains("found no room")) missing++;
+                    if (note.contains("closest fit")) closest++;
+                    if (seeds <= 3) System.out.println("  note: " + note);
+                }
+                if (s == 0) {
+                    RegionPng.write(fc, map, new File(args[1]));
+                    for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
+                        System.out.printf("  %s%s at %.0f %.0f, %.0f x %.0f%s%n", "  ".repeat(r.depth()), r.def().id(), r.x(), r.z(), 2 * r.a(), 2 * r.b(),
+                                r.closest() ? " (closest fit)" : "");
+                    }
+                    for (com.seaweed.grandatlas.core.region.RegionMap.Socket so : map.sockets()) {
+                        System.out.printf("  socket %s (%s) at %.0f %.0f in %s%n", so.name(), so.on(), so.x(), so.z(), map.get(so.region()).def().id());
+                    }
+                }
+            }
+            System.out.printf("%d floors, %d regions, guarantees with no room %d, by closest fit %d, %.1f s a floor%n", seeds, regionsTotal, missing, closest,
+                    (System.nanoTime() - t0) / 1e9 / seeds);
+            return;
+        }
         if (args.length >= 4 && args[0].equals("stack")) {
             // Solid and air bands down a square of columns (the ground with its 3D roughness, before caves):
             // finds floating shells over the surface. stack x z r

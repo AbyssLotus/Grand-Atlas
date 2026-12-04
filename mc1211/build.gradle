@@ -104,6 +104,13 @@ neoForge {
         }
         // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops
         // (debug/FloorCheck, docs/FLOOR_API.md). Its own game folder; delete run-floor/floor before each run.
+        // Builds the test floor's region map and checks it, no chunks generated (debug/RegionCheck, docs/REGIONS_PLAN.md).
+        regionCheck {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-floor')
+            systemProperty 'grandatlas.regionCheck', 'true'
+        }
         floorCheck {
             server()
             programArgument '--nogui'
@@ -271,6 +278,7 @@ tasks.named('processResources', ProcessResources).configure {
          'encircling_peaks'].each { exclude "data/grandatlas/worldgen/biome/${it}.json" }
         // The floor API's test dimension (docs/FLOOR_API.md) is for test builds only.
         exclude 'data/grandatlas/dimension/test_floor.json'
+            exclude 'data/grandatlas/grandatlas/region/test_*.json' // the test floor's region types (docs/REGIONS_PLAN.md)
     }
 }
 
