@@ -29,7 +29,7 @@ import net.minecraft.resources.ResourceLocation;
  * }</pre>
  */
 public record RegionType(List<Double> size, List<Double> aspect, Land land, String overlap, List<Child> children,
-                         List<Socket> sockets, boolean reserve, int onPad) {
+                         List<Socket> sockets, boolean reserve, int onPad, List<com.google.gson.JsonElement> dressing, double clear) {
 
     public static final ResourceKey<Registry<RegionType>> REGISTRY =
             ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(GrandAtlas.MOD_ID, "region"));
@@ -76,7 +76,12 @@ public record RegionType(List<Double> size, List<Double> aspect, Land land, Stri
             Child.CODEC.listOf().optionalFieldOf("children", List.of()).forGetter(RegionType::children),
             Socket.CODEC.listOf().optionalFieldOf("sockets", List.of()).forGetter(RegionType::sockets),
             Codec.BOOL.optionalFieldOf("reserve", false).forGetter(RegionType::reserve),
-            Codec.INT.optionalFieldOf("on_pad", -1).forGetter(RegionType::onPad)
+            Codec.INT.optionalFieldOf("on_pad", -1).forGetter(RegionType::onPad),
+            // The pieces that dress it (world/region/dress, docs/REGIONS.md), each read by its piece type.
+            net.minecraft.util.ExtraCodecs.JSON.listOf().optionalFieldOf("dressing", List.of()).forGetter(RegionType::dressing),
+            // Trees and huge mushrooms keep out to this many times its footprint (0 none, 1 the footprint, 1.8
+            // a ring past it, so the canopies of trees round it don't close over the middle).
+            Codec.doubleRange(0, 3).optionalFieldOf("clear", 0.0).forGetter(RegionType::clear)
     ).apply(i, RegionType::new));
 
     static double lo(List<Double> range, double fallback) {

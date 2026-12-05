@@ -39,6 +39,30 @@ public final class FinProbe {
             }
             return;
         }
+        if (args.length >= 2 && args[0].equals("regionsEndless")) {
+            // The test regions in an ordinary (endless) world: areas built on demand, in two orders;
+            // a PNG of the 4x4 areas round the origin. regionsEndless <png>
+            var spec = com.seaweed.grandatlas.core.region.TestRegions.spec();
+            var probe = com.seaweed.grandatlas.core.region.TestRegions.probe(core);
+            var w1 = new com.seaweed.grandatlas.core.region.RegionWorld(core.floor(), spec, 99, probe);
+            var w2 = new com.seaweed.grandatlas.core.region.RegionWorld(core.floor(), spec, 99, probe);
+            long t0 = System.nanoTime();
+            List<com.seaweed.grandatlas.core.region.RegionMap> maps = new ArrayList<>();
+            for (int j = -2; j < 2; j++) for (int i = -2; i < 2; i++) maps.add(w1.area(i, j));
+            double perArea = (System.nanoTime() - t0) / 1e6 / maps.size();
+            boolean same = true;
+            for (int j = 1; j >= -2; j--) for (int i = 1; i >= -2; i--) same &= w2.area(i, j).digest() == w1.area(i, j).digest();
+            int n = 0;
+            for (var m : maps) {
+                n += m.regions().size();
+                for (String note : m.notes()) System.out.println("  area " + m.areaI() + " " + m.areaJ() + ": " + note);
+            }
+            RegionPng.writeArea(core, maps, 0, 0, 2048, new File(args[1]));
+            System.out.printf("16 areas, %d regions, %.0f ms an area, same in reverse order %s%n", n, perArea, same);
+            var canyon = w1.nearest("test:canyon", 0, 0, 8192);
+            System.out.println("nearest test:canyon to 0 0: " + (canyon == null ? "none" : String.format("%.0f %.0f (id %d)", canyon.region().x(), canyon.region().z(), canyon.id())));
+            return;
+        }
         if (args.length >= 2 && args[0].equals("regions")) {
             // The test region map (core/region/TestRegions) on test floors: a PNG of the first, and over
             // `seeds` floors how many guarantees found room. regions <png> [seeds]

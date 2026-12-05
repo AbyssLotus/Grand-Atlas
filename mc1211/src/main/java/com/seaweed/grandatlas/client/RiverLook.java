@@ -182,6 +182,26 @@ public final class RiverLook {
         var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(Integer.getInteger("grandatlas.riverX", 0), 0, Integer.getInteger("grandatlas.riverZ", 0));
         for (String id : ids.split(",")) {
+            if (id.trim().startsWith("region/")) {
+                // A region type (docs/REGIONS.md): the nearest one, looked at from the south-west, close and high.
+                var type = net.minecraft.resources.ResourceLocation.parse(id.trim().substring(7));
+                var found = com.seaweed.grandatlas.api.GrandAtlasRegions.nearest(level, type, origin);
+                if (found.isEmpty()) {
+                    GrandAtlas.LOG.info("[river look] no region {} near {}", type, origin);
+                    continue;
+                }
+                var r = found.get();
+                AtlasCore core = CoreHandle.coreOf(level);
+                double gy = core == null ? 100 : core.column((int) r.centerX(), (int) r.centerZ()).height();
+                double back = Math.max(14, r.length() * 0.9);
+                String name = type.getPath();
+                GrandAtlas.LOG.info("[river look] region {} at {} {} (ground {}, {} x {})", type, (int) r.centerX(), (int) r.centerZ(),
+                        String.format("%.1f", gy), (int) r.length(), (int) r.width());
+                // Straight down from well above the trees, then a steep look from the south.
+                VIEWS.add(new Object[] {"look_region_" + name, r.centerX() + 0.5, gy + 28 + r.length() * 0.9, r.centerZ() + 0.5, 0f, 90f});
+                VIEWS.add(new Object[] {"look_region_" + name + "_side", r.centerX() + 0.5, gy + 22 + r.length() * 0.3, r.centerZ() + 14 + r.length() * 0.5, 180f, 52f});
+                continue;
+            }
             var holder = registry.getHolder(net.minecraft.resources.ResourceLocation.parse(id.trim()));
             if (holder.isEmpty()) {
                 GrandAtlas.LOG.info("[river look] no structure {}", id);

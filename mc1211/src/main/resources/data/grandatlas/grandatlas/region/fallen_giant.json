@@ -1,0 +1,57 @@
+{
+  "size": [
+    24,
+    30
+  ],
+  "aspect": [
+    0.35,
+    0.5
+  ],
+  "clear": 1.0,
+  "land": {
+    "biomes": [
+      "#minecraft:is_forest",
+      "#minecraft:is_taiga",
+      "#minecraft:is_jungle"
+    ],
+    "water": "avoid",
+    "slope": [
+      0,
+      0.4
+    ]
+  },
+  "dressing": [
+    {
+      "type": "ground",
+      "block": "minecraft:podzol",
+      "scale": 5,
+      "threshold": 0.55,
+      "within": 0.9
+    },
+    {
+      "type": "fallen_log",
+      "length": [
+        18,
+        26
+      ]
+    },
+    {
+      "type": "plants",
+      "blocks": [
+        {
+          "block": "minecraft:red_mushroom",
+          "weight": 1
+        },
+        {
+          "block": "minecraft:brown_mushroom",
+          "weight": 2
+        },
+        {
+          "block": "minecraft:fern",
+          "weight": 3
+        }
+      ],
+      "density": 0.14
+    }
+  ]
+}

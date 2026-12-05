@@ -14,7 +14,7 @@ public final class RegionMap {
     /** An anchor point a region exposes. {@code on} as its type asked; y is the caller's to find. */
     public record Socket(String name, String on, double x, double z, int region) {}
 
-    public static final RegionMap EMPTY = new RegionMap(List.of(), List.of(), List.of());
+    public static final RegionMap EMPTY = new RegionMap(List.of(), List.of(), List.of(), 0, 0);
 
     private static final int CELL = 64;
 
@@ -22,8 +22,12 @@ public final class RegionMap {
     private final List<Socket> sockets;
     private final List<String> notes;
     private final Map<Long, int[]> grid = new HashMap<>();
+    /** The endless world's area this map covers (0, 0 for a floor's whole map). */
+    private final int areaI, areaJ;
 
-    RegionMap(List<Region> regions, List<Socket> sockets, List<String> notes) {
+    RegionMap(List<Region> regions, List<Socket> sockets, List<String> notes, int areaI, int areaJ) {
+        this.areaI = areaI;
+        this.areaJ = areaJ;
         this.regions = List.copyOf(regions);
         this.sockets = List.copyOf(sockets);
         this.notes = List.copyOf(notes);
@@ -45,6 +49,35 @@ public final class RegionMap {
 
     public List<Region> regions() {
         return regions;
+    }
+
+    public int areaI() {
+        return areaI;
+    }
+
+    public int areaJ() {
+        return areaJ;
+    }
+
+    /**
+     * A region's id, unique in the whole world: its area and its number in the area's map. On a floor
+     * (one map, area 0 0) the id is just the region's index.
+     */
+    public long id(int index) {
+        return id(areaI, areaJ, index);
+    }
+
+    public static long id(int i, int j, int index) {
+        if (i == 0 && j == 0) return index;
+        return ((long) (i & 0xFFFFF) << 44) | ((long) (j & 0xFFFFF) << 24) | (index & 0xFFFFFFL);
+    }
+
+    /** The area an id names: {i, j, index}. */
+    public static int[] unpack(long id) {
+        int i = (int) (id >>> 44) & 0xFFFFF, j = (int) (id >>> 24) & 0xFFFFF, index = (int) (id & 0xFFFFFF);
+        if (i >= 0x80000) i -= 0x100000; // sign back from 20 bits
+        if (j >= 0x80000) j -= 0x100000;
+        return new int[] {i, j, index};
     }
 
     public List<Socket> sockets() {

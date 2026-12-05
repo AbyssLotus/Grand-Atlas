@@ -63,8 +63,8 @@ public final class TestRegions {
     public static RegionPlacer.Probe probe(AtlasCore core) {
         return (x, z) -> {
             ColumnSample c = core.column(x, z);
-            boolean wet = !Double.isNaN(c.water()) && c.water() > c.height() + 0.3;
-            return new RegionPlacer.Sample(c.height(), wet, c.biome().ordinal(), 0);
+            boolean wet = !Double.isNaN(c.water()) && c.water() > c.height() + 0.3 || c.isOcean();
+            return new RegionPlacer.Sample(c.height(), wet, c.biome().ordinal(), 0, c.site() != null);
         };
     }
 

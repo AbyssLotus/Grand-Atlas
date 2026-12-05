@@ -14,7 +14,9 @@
     "SurfaceContextMixin",
     "BeardifierMixin",
     "AquiferMixin",
-    "RandomSpreadPlacementAccessor"
+    "RandomSpreadPlacementAccessor",
+    "TreeClearingMixin",
+    "HugeMushroomClearingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

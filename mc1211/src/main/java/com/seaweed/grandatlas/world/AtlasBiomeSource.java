@@ -50,6 +50,7 @@ public final class AtlasBiomeSource extends BiomeSource {
     public static final MapCodec<AtlasBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).optionalFieldOf("biomes", DEFAULT_TABLE).forGetter(s -> s.ids),
             FloorConfig.CODEC.optionalFieldOf("floor").forGetter(s -> s.floor),
+            com.seaweed.grandatlas.api.FloorRegions.CODEC.optionalFieldOf("regions").forGetter(s -> s.regions),
             RegistryOps.retrieveGetter(Registries.BIOME)
     ).apply(i, AtlasBiomeSource::new));
 
@@ -65,9 +66,19 @@ public final class AtlasBiomeSource extends BiomeSource {
     /** The floor's biome theme, or null: everything allowed. */
     private volatile @Nullable FloorBiomes theme;
 
-    public AtlasBiomeSource(Map<String, ResourceLocation> ids, Optional<FloorConfig> floor, HolderGetter<Biome> biomes) {
+    /** An ordinary world's regions (docs/REGIONS.md): the {@code regions} beside the biome table; a floor's own come with its config. */
+    private final Optional<com.seaweed.grandatlas.api.FloorRegions> regions;
+
+    /** The world's own regions block, if its dimension file has one. */
+    public Optional<com.seaweed.grandatlas.api.FloorRegions> regions() {
+        return regions;
+    }
+
+    public AtlasBiomeSource(Map<String, ResourceLocation> ids, Optional<FloorConfig> floor,
+                            Optional<com.seaweed.grandatlas.api.FloorRegions> regions, HolderGetter<Biome> biomes) {
         this.ids = ids;
         this.floor = floor;
+        this.regions = regions;
         for (Map.Entry<String, ResourceLocation> e : ids.entrySet()) {
             java.util.Optional<Holder.Reference<Biome>> found = biomes.get(ResourceKey.create(Registries.BIOME, e.getValue()));
             if (found.isEmpty() && STAND_INS.containsKey(e.getKey())) {

@@ -30,6 +30,21 @@ public final class RegionPng {
         Floor floor = core.floor();
         double r = floor.bounded() ? floor.radius() * 1.08 : 1024;
         double cx = floor.bounded() ? floor.centerX() : 0, cz = floor.bounded() ? floor.centerZ() : 0;
+        return writeArea(core, java.util.List.of(map), cx, cz, r, out);
+    }
+
+    /**
+     * Draws the regions of several maps (an endless world's areas) over the square of half-width
+     * {@code r} round (cx, cz), with the areas' edges as faint lines. Returns the scale (blocks a pixel).
+     */
+    public static int writeArea(AtlasCore core, java.util.List<RegionMap> maps, double cx, double cz, double r, File out) throws IOException {
+        Floor floor = core.floor();
+        java.util.List<Region> regs = new java.util.ArrayList<>();
+        java.util.List<RegionMap.Socket> socks = new java.util.ArrayList<>();
+        for (RegionMap m : maps) {
+            regs.addAll(m.regions());
+            socks.addAll(m.sockets());
+        }
         int scale = Math.max(1, (int) Math.ceil(2 * r / 1000));
         int size = (int) Math.ceil(2 * r / scale);
         double x0 = cx - r, z0 = cz - r;
@@ -71,14 +86,21 @@ public final class RegionPng {
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
+        if (!floor.bounded()) {
+            // An endless world's areas: faint lines on their edges.
+            int a = com.seaweed.grandatlas.core.region.RegionWorld.AREA;
+            g.setColor(new Color(255, 255, 255, 70));
+            for (double gx = Math.ceil(x0 / a) * a; gx <= x0 + size * scale; gx += a) g.drawLine((int) ((gx - x0) / scale), 0, (int) ((gx - x0) / scale), size);
+            for (double gz = Math.ceil(z0 / a) * a; gz <= z0 + size * scale; gz += a) g.drawLine(0, (int) ((gz - z0) / scale), size, (int) ((gz - z0) / scale));
+        }
         // A colour per type, evenly spaced round the wheel in id order; counts for the legend and labels.
         java.util.TreeMap<String, Integer> counts = new java.util.TreeMap<>();
-        for (Region reg : map.regions()) counts.merge(reg.def().id(), 1, Integer::sum);
+        for (Region reg : regs) counts.merge(reg.def().id(), 1, Integer::sum);
         java.util.Map<String, Color> colours = new java.util.HashMap<>();
         int ti = 0;
         for (String id : counts.keySet()) colours.put(id, Color.getHSBColor((0.08f + ti++ * 0.618034f) % 1f, 0.85f, 1f));
         for (int depth = 0; depth <= 8; depth++) {
-            for (Region reg : map.regions()) {
+            for (Region reg : regs) {
                 if (reg.depth() != depth) continue;
                 Color base = colours.get(reg.def().id());
                 int[] xs = new int[48], ys = new int[48];
@@ -104,7 +126,7 @@ public final class RegionPng {
                 g.drawPolygon(xs, ys, 48);
             }
         }
-        for (Region reg : map.regions()) {
+        for (Region reg : regs) {
             if (counts.get(reg.def().id()) > 3) continue; // the common fill types go by the legend only
             String label = reg.def().id().substring(reg.def().id().indexOf(':') + 1);
             int px = (int) ((reg.x() - x0) / scale), py = (int) ((reg.z() - z0) / scale);
@@ -113,7 +135,7 @@ public final class RegionPng {
             g.setColor(Color.WHITE);
             g.drawString(label, px - g.getFontMetrics().stringWidth(label) / 2, py);
         }
-        for (RegionMap.Socket so : map.sockets()) {
+        for (RegionMap.Socket so : socks) {
             int px = (int) ((so.x() - x0) / scale), py = (int) ((so.z() - z0) / scale);
             g.setColor(Color.BLACK);
             g.fillOval(px - 4, py - 4, 8, 8);
@@ -121,7 +143,7 @@ public final class RegionPng {
             g.fillOval(px - 3, py - 3, 6, 6);
         }
         g.setColor(Color.WHITE);
-        g.drawString(String.format("%d regions, %d sockets; %d blocks a pixel; dashed: closest fit", map.regions().size(), map.sockets().size(), scale), 8, 16);
+        g.drawString(String.format("%d regions, %d sockets; %d blocks a pixel; dashed: closest fit", regs.size(), socks.size(), scale), 8, 16);
         int ly = 34;
         for (java.util.Map.Entry<String, Integer> e : counts.entrySet()) {
             g.setColor(colours.get(e.getKey()));

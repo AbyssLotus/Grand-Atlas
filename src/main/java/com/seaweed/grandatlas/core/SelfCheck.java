@@ -103,6 +103,36 @@ public final class SelfCheck {
         check(same && missing == 0 && offFloor == 0 && onPads == 0 && outsideParent == 0, String.format(
                 "regions: %d floors, %d regions, %d sockets; same map twice %s; guarantees with no room %d, by closest fit %d; edge points past the lip %d, on pads %d, outside parent %d",
                 floors, total, sockets, same, missing, closest, offFloor, onPads, outsideParent));
+
+        // An endless world (D1): areas built in two orders on two worlds come out the same, and every
+        // region keeps inside its own area.
+        AtlasCore plain = new AtlasCore(77);
+        var spec = com.seaweed.grandatlas.core.region.TestRegions.spec();
+        var probe = com.seaweed.grandatlas.core.region.TestRegions.probe(plain);
+        var w1 = new com.seaweed.grandatlas.core.region.RegionWorld(plain.floor(), spec, 99, probe);
+        var w2 = new com.seaweed.grandatlas.core.region.RegionWorld(plain.floor(), spec, 99, probe);
+        int[][] order = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {-1, -1}, {-2, 1}};
+        long[] d1 = new long[order.length];
+        for (int k = 0; k < order.length; k++) d1[k] = w1.area(order[k][0], order[k][1]).digest();
+        boolean orderFree = true;
+        for (int k = order.length - 1; k >= 0; k--) orderFree &= w2.area(order[k][0], order[k][1]).digest() == d1[k];
+        int areaRegions = 0, outside = 0, landless = 0;
+        int a = com.seaweed.grandatlas.core.region.RegionWorld.AREA, m = com.seaweed.grandatlas.core.region.RegionWorld.MARGIN;
+        for (int[] o : order) {
+            var map = w1.area(o[0], o[1]);
+            if (map.regions().isEmpty()) landless++;
+            for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
+                areaRegions++;
+                double c = Math.cos(r.angle()), sn = Math.sin(r.angle());
+                for (int k = 0; k < 16; k++) {
+                    double t = k * Math.PI / 8, lu = Math.cos(t) * r.a(), lv = Math.sin(t) * r.b();
+                    double px = r.x() + lu * c - lv * sn, pz = r.z() + lu * sn + lv * c;
+                    if (px < o[0] * a + m - 1 || pz < o[1] * a + m - 1 || px > (o[0] + 1) * a - m + 1 || pz > (o[1] + 1) * a - m + 1) outside++;
+                }
+            }
+        }
+        check(orderFree && outside == 0, String.format("regions in an endless world: %d areas, %d regions (%d areas with no land), same maps in either build order %s, edge points outside their area %d",
+                order.length, areaRegions, landless, orderFree, outside));
     }
 
     private static boolean same(ColumnSample a, ColumnSample b) {

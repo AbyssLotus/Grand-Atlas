@@ -97,6 +97,8 @@ public record AtlasAssets() implements AtlasFeature {
                     int px = at[0], pz = at[1];
                     ColumnSample c = core.column(px, pz);
                     if (!clear(core, c, px, pz)) continue;
+                    // Not in a region's clearing (docs/REGIONS.md): no tree through the campfire.
+                    if (com.seaweed.grandatlas.world.region.dress.Dressing.keepsClear(level, new BlockPos(px, 0, pz))) continue;
                     // A modded biome (BOP, BWG) brings its own trees: the pack's stand back there. Its rocks and god trees stay.
                     if (layer == Layer.TREES && chunkGenerator.getBiomeSource() instanceof AtlasBiomeSource s
                             && s.modded().pick(c.biome(), px, pz) != null) continue;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (in progress) — regions: small places worth finding
+
+- **Regions:** the world is now dressed with small places to find, each fitted to its biome and built from
+  vanilla blocks: old campsites (a fire ring with log seats), woodcutter's clearings, fallen
+  giants, fairy circles, berry thickets, boulder scree, bone yards, overgrown ruins, beehive groves and
+  flower meadows. Trees keep out of their clearings.
+- On by default for new chunks; `[regions] enabled = false` in `config/grandatlas-common.toml` turns them
+  off (worlds then generate exactly as in 1.1.0).
+- Datapacks and other mods can add their own region types (`data/<ns>/grandatlas/region/`), and query
+  regions through `com.seaweed.grandatlas.api.GrandAtlasRegions` (docs/REGIONS.md).
+- `/grandatlas region here | list | map | locate <type>`.
+
 ## 1.1.0 — more rivers, faster world generation
 
 - **More rivers:** about twice as much river water on land. Streams start from smaller catchments, and

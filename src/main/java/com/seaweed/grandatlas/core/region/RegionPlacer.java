@@ -19,8 +19,15 @@ import java.util.stream.IntStream;
 public final class RegionPlacer {
     private RegionPlacer() {}
 
-    /** The land at one grid point, as the probe reports it (slope is filled in here). */
-    public record Sample(double height, boolean wet, int biome, double slope) {}
+    /**
+     * The land at one grid point, as the probe reports it (slope is filled in here). {@code taken}: something
+     * else of Grand Atlas's already stands there (a meso site, a set piece), so no region goes on it.
+     */
+    public record Sample(double height, boolean wet, int biome, double slope, boolean taken) {
+        public Sample(double height, boolean wet, int biome, double slope) {
+            this(height, wet, biome, slope, false);
+        }
+    }
 
     /** Reports the land at a column: height of the ground, whether water stands over it, its biome's number. */
     public interface Probe {
@@ -31,12 +38,24 @@ public final class RegionPlacer {
     /** A footprint fits its land where at least this share of its test points pass. */
     static final double FIT = 0.6;
 
+    /** A bounded floor's whole map, in one go. */
     public static RegionMap build(Floor floor, RegionsSpec spec, long seed, Probe probe) {
+        if (spec.isEmpty() || !floor.bounded()) return RegionMap.EMPTY;
+        double r = floor.radius() * 1.06 + 16;
+        return new RegionPlacer.Run(floor, spec, seed, probe, floor.centerX() - r, floor.centerZ() - r, 2 * r,
+                Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 0, 0).run();
+    }
+
+    /**
+     * One area of an endless world's map (docs/REGIONS_PLAN.md, D1): the square {@code size} blocks wide
+     * at area (i, j). Every region keeps {@code margin} blocks inside the square, so areas never need
+     * their neighbours: the same area comes out the same whichever is built first.
+     */
+    public static RegionMap buildArea(Floor floor, RegionsSpec spec, long seed, Probe probe, int i, int j, int size, int margin) {
         if (spec.isEmpty()) return RegionMap.EMPTY;
-        if (!floor.bounded()) {
-            return new RegionMap(List.of(), List.of(), List.of("regions in endless worlds are not built yet (phase R4): none placed"));
-        }
-        return new RegionPlacer.Run(floor, spec, seed, probe).run();
+        double x0 = (double) i * size, z0 = (double) j * size;
+        long areaSeed = com.seaweed.grandatlas.core.noise.GradientNoise.hash(seed, i, j);
+        return new RegionPlacer.Run(floor, spec, areaSeed, probe, x0, z0, size, x0 + margin, z0 + margin, x0 + size - margin, z0 + size - margin, i, j).run();
     }
 
     private static final class Run {
@@ -53,16 +72,25 @@ public final class RegionPlacer {
         final boolean[] wet, valid;
         final int[] biome;
         final int[] validCells;
+        /** Where footprints must stay (an endless world's area, less its margin); unbounded on a floor. */
+        final double minX, minZ, maxX, maxZ;
+        final int areaI, areaJ;
 
-        Run(Floor floor, RegionsSpec spec, long seed, Probe probe) {
+        Run(Floor floor, RegionsSpec spec, long seed, Probe probe, double boxX, double boxZ, double boxSize,
+            double minX, double minZ, double maxX, double maxZ, int areaI, int areaJ) {
             this.floor = floor;
             this.spec = spec;
             this.probe = probe;
             this.rnd = new SplittableRandom(com.seaweed.grandatlas.core.noise.GradientNoise.mix(seed ^ 0x5E610A5L));
-            double r = floor.radius() * 1.06 + 16;
-            this.n = (int) Math.ceil(2 * r / GRID) + 1;
-            this.x0 = (int) Math.floor(floor.centerX() - r);
-            this.z0 = (int) Math.floor(floor.centerZ() - r);
+            this.minX = minX;
+            this.minZ = minZ;
+            this.maxX = maxX;
+            this.maxZ = maxZ;
+            this.areaI = areaI;
+            this.areaJ = areaJ;
+            this.n = (int) Math.ceil(boxSize / GRID) + 1;
+            this.x0 = (int) Math.floor(boxX);
+            this.z0 = (int) Math.floor(boxZ);
             height = new double[n * n];
             slope = new double[n * n];
             wet = new boolean[n * n];
@@ -70,7 +98,7 @@ public final class RegionPlacer {
             biome = new int[n * n];
             IntStream.range(0, n * n).parallel().forEach(k -> {
                 int x = x0 + (k % n) * GRID, z = z0 + (k / n) * GRID;
-                if (floor.edge(x, z) < floor.reach() + 8) {
+                if (floor.edge(x, z) < floor.reach() + 8 || x < minX || z < minZ || x > maxX || z > maxZ) {
                     height[k] = Double.NaN;
                     return;
                 }
@@ -78,7 +106,8 @@ public final class RegionPlacer {
                 height[k] = s.height();
                 wet[k] = s.wet();
                 biome[k] = s.biome();
-                valid[k] = true;
+                // Open sea is not land for a region (rivers and lakes are: wet land).
+                valid[k] = !(s.wet() && s.height() < com.seaweed.grandatlas.core.AtlasCore.SEA_LEVEL - 1) && !s.taken();
             });
             List<Integer> cells = new ArrayList<>();
             for (int k = 0; k < n * n; k++) {
@@ -110,6 +139,8 @@ public final class RegionPlacer {
         }
 
         RegionMap run() {
+            // No land to sample here (all sea, or past the rim): nothing to place.
+            if (validCells.length == 0) return new RegionMap(List.of(), List.of(), List.of(), areaI, areaJ);
             // Guarantees, largest first (REG-2).
             List<RegionsSpec.Count> wanted = new ArrayList<>(spec.guaranteed());
             wanted.sort((p, q) -> Double.compare(size(q.region()), size(p.region())));
@@ -120,7 +151,10 @@ public final class RegionPlacer {
                     continue;
                 }
                 for (int i = 0; i < c.count(); i++) {
-                    Region r = place(def, null, true, 160);
+                    // On a floor a guarantee always appears (closest fit if need be); in an endless world's
+                    // area it appears where its land fits, and a mostly-sea area simply goes without.
+                    Region r = place(def, null, endless() ? false : true, 160);
+                    if (r == null && endless()) continue;
                     if (r == null) notes.add("guaranteed region " + def.id() + " (" + (i + 1) + " of " + c.count() + ") found no room on the floor");
                     else if (r.closest()) notes.add("guaranteed region " + def.id() + " at " + (int) r.x() + " " + (int) r.z() + ": no spot fitted its land, used the closest fit");
                 }
@@ -175,7 +209,12 @@ public final class RegionPlacer {
                 }
             }
             for (Region r : placed) placeSockets(r);
-            return new RegionMap(placed, sockets, notes);
+            return new RegionMap(placed, sockets, notes, areaI, areaJ);
+        }
+
+        /** True for an endless world's area (a floor's map has no area bounds). */
+        private boolean endless() {
+            return minX != Double.NEGATIVE_INFINITY;
         }
 
         private double size(String id) {
@@ -262,7 +301,10 @@ public final class RegionPlacer {
             double reach = c.reach();
             double[][] ring = ring(c, 0);
             if (floor.edge(c.x(), c.z()) < floor.reach() + 16 + reach * 0.5) return false;
-            for (double[] p : ring) if (floor.edge(p[0], p[1]) < floor.reach() + 8) return false;
+            for (double[] p : ring) {
+                if (floor.edge(p[0], p[1]) < floor.reach() + 8) return false;
+                if (p[0] < minX || p[1] < minZ || p[0] > maxX || p[1] > maxZ) return false; // inside its area
+            }
             List<FloorSpec.Pad> pads = floor.pads();
             for (int i = 0; i < pads.size(); i++) {
                 FloorSpec.Pad p = pads.get(i);
@@ -310,8 +352,8 @@ public final class RegionPlacer {
                 double f = k == 0 ? 0 : k <= 8 ? 0.45 : 0.85, t = k * Math.PI / 4 + (k > 8 ? Math.PI / 8 : 0);
                 double lu = Math.cos(t) * r.a() * f, lv = Math.sin(t) * r.b() * f;
                 int cell = cellAt(r.x() + lu * c - lv * s, r.z() + lu * s + lv * c);
-                if (cell < 0) continue;
                 all++;
+                if (cell < 0) continue; // sea or off the land: a point that fails
                 Sample sm = sampleAt(cell);
                 anyWet |= sm.wet();
                 if (land.fits(sm)) pass++;

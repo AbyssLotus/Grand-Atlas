@@ -594,6 +594,29 @@ def main():
         "step": "local_modifications",
     })
 
+    # ---- region dressing (world/region/dress, docs/REGIONS.md D2): the regions' pieces, before trees and
+    # plants (which keep out of each region's clearing); 1.21.1 only.
+    if LEGACY:
+        write("data/grandatlas/worldgen/configured_feature/region_dressing.json", {"type": "grandatlas:region_dressing", "config": {}})
+        write("data/grandatlas/worldgen/placed_feature/region_dressing.json", {"feature": "grandatlas:region_dressing", "placement": []})
+        write("data/grandatlas/neoforge/biome_modifier/region_dressing.json", {
+            "type": "neoforge:add_features",
+            "biomes": "#minecraft:is_overworld",
+            "features": "grandatlas:region_dressing",
+            "step": "surface_structures",
+        })
+        # A birch that always carries a bee nest (the beehive grove).
+        write("data/grandatlas/worldgen/configured_feature/birch_with_nest.json", {"type": "minecraft:tree", "config": {
+            "ignore_vines": True, "force_dirt": False,
+            "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 1, "lower_size": 0, "upper_size": 1},
+            "dirt_provider": {"type": "minecraft:simple_state_provider", "state": {"Name": "minecraft:dirt"}},
+            "trunk_provider": {"type": "minecraft:simple_state_provider", "state": {"Name": "minecraft:birch_log", "Properties": {"axis": "y"}}},
+            "foliage_provider": {"type": "minecraft:simple_state_provider", "state": {"Name": "minecraft:birch_leaves",
+                                 "Properties": {"distance": "7", "persistent": "false", "waterlogged": "false"}}},
+            "trunk_placer": {"type": "minecraft:straight_trunk_placer", "base_height": 5, "height_rand_a": 2, "height_rand_b": 0},
+            "foliage_placer": {"type": "minecraft:blob_foliage_placer", "radius": 2, "offset": 0, "height": 3},
+            "decorators": [{"type": "minecraft:beehive", "probability": 1.0}]}})
+
     # ---- country detail (world/CountryDetail.java): boulders, logs and ground cover between the meso sites.
     write("data/grandatlas/worldgen/feature/country_detail.json", {"type": "grandatlas:country_detail"})
     write("data/grandatlas/worldgen/placed_feature/country_detail.json", {"feature": "grandatlas:country_detail", "placement": []})
@@ -690,6 +713,26 @@ def main():
             "biome_source": {"type": "grandatlas:atlas", "biomes": dict(biome_kinds())},
         },
     }
+    if LEGACY:
+        # Regions (docs/REGIONS.md, D2): the small places the world is dressed with, per 1024-block area.
+        # Weights follow the approved frequencies (Region Dressing review, 2026-12-04); each type's own land
+        # rules decide where it can go. [regions] enabled = false in config/grandatlas-common.toml turns them off.
+        overworld["generator"]["biome_source"]["regions"] = {
+            "fill": [
+                {"region": "grandatlas:old_campsite", "weight": 3},
+                {"region": "grandatlas:woodcutters_clearing", "weight": 2},
+                {"region": "grandatlas:fallen_giant", "weight": 1.3},
+                {"region": "grandatlas:fairy_circle", "weight": 1.6},
+                {"region": "grandatlas:berry_thicket", "weight": 4},
+                {"region": "grandatlas:boulder_scree", "weight": 3},
+                {"region": "grandatlas:bone_yard", "weight": 0.8},
+                {"region": "grandatlas:overgrown_ruin", "weight": 1.3},
+                {"region": "grandatlas:beehive_grove", "weight": 2},
+                {"region": "grandatlas:flower_meadow", "weight": 4},
+            ],
+            "density": 0.01,
+            "spacing": 48,
+        }
     if LEGACY:
         # 1.21.1: config overworld.enabled can leave it out, so another mod's overworld (Floorbound's
         # Floor 1) is the only one, whatever the load order (world/OverworldCondition, docs/FLOOR_API.md).

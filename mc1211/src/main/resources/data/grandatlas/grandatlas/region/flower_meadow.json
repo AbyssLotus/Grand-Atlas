@@ -1,0 +1,64 @@
+{
+  "size": [
+    24,
+    36
+  ],
+  "aspect": [
+    0.7,
+    1.0
+  ],
+  "clear": 1.2,
+  "land": {
+    "biomes": [
+      "minecraft:plains",
+      "minecraft:sunflower_plains",
+      "minecraft:meadow",
+      "minecraft:flower_forest"
+    ],
+    "water": "avoid",
+    "slope": [
+      0,
+      0.3
+    ]
+  },
+  "dressing": [
+    {
+      "type": "drifts",
+      "flowers": [
+        "minecraft:cornflower",
+        "minecraft:oxeye_daisy",
+        "minecraft:poppy",
+        "minecraft:allium"
+      ],
+      "count": [
+        5,
+        7
+      ],
+      "radius": [
+        6,
+        10
+      ],
+      "density": 0.85
+    },
+    {
+      "type": "plants",
+      "blocks": [
+        {
+          "block": "minecraft:short_grass",
+          "weight": 4
+        },
+        {
+          "block": "minecraft:tall_grass",
+          "weight": 1
+        }
+      ],
+      "density": 0.25
+    },
+    {
+      "type": "feature",
+      "feature": "minecraft:oak",
+      "at": "center",
+      "count": 1
+    }
+  ]
+}

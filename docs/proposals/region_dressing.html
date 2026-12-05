@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Region Dressing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a naturalist's field guide to small places worth finding, warm and plain.
+   IDEA: a specimen case of dioramas; each region type is one turnable scene with its notes beside it.
+   PICTURE: a live voxel diorama of the region, lit by low sun (and firelight at the camp).
+   COLOUR and TYPE: forest-floor dark green ground, moss support, firelight orange accent; Alegreya + Alegreya Sans.
+   LAYOUT: phone first: title, region chips, diorama, notes, vote; above 900px diorama left, notes right. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1e8,#121a15);--panel:light-dark(#ffffff,#1b2620);--ink:light-dark(#1d261f,#e8eee6);
+--soft:light-dark(#5a6a5c,#a9b8aa);--line:light-dark(#d5ddd1,#2c3a31);--moss:light-dark(#3f6b33,#8fc178);--fire:#e8892b;--fireInk:light-dark(#9a4f0b,#f3a95a);
+--ok:light-dark(#2f7a3b,#78c987);--chg:light-dark(#9a6a08,#f0c25a);--no:light-dark(#a1312a,#ef8a80);--sky:light-dark(#cfe0e6,#1a2a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 8px}
+h1{font:700 clamp(30px,6vw,46px)/1.05 Alegreya,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0;color:var(--soft);max-width:66ch}
+.tally{margin-top:10px;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px max(4vw,16px) 12px}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+padding:0 14px;height:44px;font:500 15px "Alegreya Sans",sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer}
+.chip[aria-current=true]{border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.approve{background:var(--ok)}.dot.change{background:var(--chg)}.dot.reject{background:var(--no)}
+main{display:grid;gap:18px;padding:0 max(4vw,16px) 32px;max-width:1240px;margin:0 auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.stage{position:sticky;top:12px}}
+.stage{background:var(--sky);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.fig{position:relative;min-height:340px;height:min(62vh,520px)}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hint{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;font-size:13px;color:var(--soft);border-top:1px solid var(--line);background:var(--panel)}
+.hint button{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px "Alegreya Sans";cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:15px}
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font:700 30px/1.1 Alegreya,Georgia,serif;margin:0 0 4px}
+.line{margin:0 0 14px;color:var(--soft)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 14px}
+dt{font-weight:700}dd{margin:0}
+h3{font:700 17px/1.3 "Alegreya Sans";margin:14px 0 6px}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+.place{font-size:13px;color:var(--fireInk);white-space:nowrap}
+.vote{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.vote button{height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 16px "Alegreya Sans";cursor:pointer}
+.vote button[aria-pressed=true][data-v=approve]{background:var(--ok);color:#fff;border-color:var(--ok)}
+.vote button[aria-pressed=true][data-v=change]{background:var(--chg);color:#1d1500;border-color:var(--chg)}
+.vote button[aria-pressed=true][data-v=reject]{background:var(--no);color:#fff;border-color:var(--no)}
+label{display:block;font-weight:700;margin:14px 0 6px}
+textarea{width:100%;min-height:96px;font:16px/1.4 "Alegreya Sans";padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.save{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--moss);color:light-dark(#fff,#0f1a10);font:700 15px "Alegreya Sans";cursor:pointer}
+.status{font-size:14px;color:var(--soft)}
+.banner{margin:0 max(4vw,16px) 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--chg);font-size:14px}
+button:focus-visible,textarea:focus-visible,.chip:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+footer{padding:0 max(4vw,16px) 28px;color:var(--soft);font-size:14px;max-width:1240px;margin:0 auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Region dressing: ten places to find</h1>
+  <p class="lede">Proposed region types for Grand Atlas 1.2.0. Each is a small place the world scatters about, built from vanilla blocks and dressed to fit its biome. Turn each scene, then approve it, ask for changes, or reject it. Nothing is built until you approve.</p>
+  <div class="tally" id="tally">Loading your votes…</div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<nav class="chips" id="chips" aria-label="Region types"></nav>
+<main>
+  <section class="stage" aria-label="3D preview">
+    <div class="fig" id="fig"><div class="load" id="load">Building the scene…</div></div>
+    <div class="hint"><span>Drag to turn · pinch or scroll to zoom</span><button id="reset" type="button">Reset view</button></div>
+  </section>
+  <section class="notes" aria-live="polite">
+    <h2 id="name"></h2>
+    <p class="line" id="line"></p>
+    <dl id="facts"></dl>
+    <h3>What dresses it</h3>
+    <ul id="details"></ul>
+    <h3>Variety</h3>
+    <ul id="variants"></ul>
+    <div class="vote" role="group" aria-label="Your verdict">
+      <button type="button" data-v="approve" aria-pressed="false">Approve</button>
+      <button type="button" data-v="change" aria-pressed="false">Change</button>
+      <button type="button" data-v="reject" aria-pressed="false">Reject</button>
+    </div>
+    <label for="note">Notes for Claude (what to change, add or drop)</label>
+    <textarea id="note" placeholder="e.g. logs should be stripped spruce; add a cooking pot"></textarea>
+    <div class="row"><button class="save" id="saveNote" type="button">Save note</button><span class="status" id="status"></span></div>
+  </section>
+</main>
+<footer>Scenes are previews built from block shapes and colours, not in-game screenshots; sizes are shrunk to fit. Blocks used are all vanilla. Your verdicts and notes are saved to this page, where Claude reads them.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ---------- the ten region types ----------
+const R = [
+ {k:"campsite",n:"Old campsite",l:"A cold fire ring with log seats round it, where travellers once stopped for the night.",
+  where:"Forests, taiga, plains, meadows; on level ground, not by water",often:"About one every 600 blocks",size:"12–18 blocks across",
+  d:[["Campfire, usually out (lit one time in four)","centre"],["Three or four logs laid as seats round the fire, of the local wood","surface"],["Packed dirt path ring round the fire","ground"],["Barrel with a few supplies, a log pile, a hay bale","surface"],["Ferns and tall grass grown back at the edges","surface"]],
+  v:["Taiga camps use spruce, dusted with snow in the cold","Savanna camps use acacia","Rarely a second, smaller fire"]},
+ {k:"woodcutter",n:"Woodcutter's clearing",l:"A patch of forest felled and left: stumps, a stacked log pile and saplings coming back.",
+  where:"Any forest or taiga",often:"About one every 700 blocks of woodland",size:"16–24 blocks across",
+  d:[["Stumps of the local wood, one or two blocks tall","surface"],["Stacked log pile, three wide","surface"],["Wood chips: coarse and rooted dirt patches","ground"],["Young saplings and bushes growing back","surface"],["A chopping stump with a slab on top","surface"]],
+  v:["Birch, spruce, dark oak or oak to match the forest","Larger clearings have a small log shed"]},
+ {k:"giant",n:"Fallen giant",l:"A huge trunk lying where it fell, hollow at its heart, furred with moss, its root plate torn up at one end.",
+  where:"Old-growth and dark forests, taiga, jungle",often:"About one every 900 blocks of forest",size:"18–30 blocks long",
+  d:[["Trunk three blocks thick, hollow core you can walk through","surface"],["Upturned root plate of dirt and rooted dirt","surface"],["Moss carpet and moss blocks along the top","on the log"],["Mushrooms and ferns along its sides","surface"],["The broken stump where it stood","surface"]],
+  v:["Jungle giants carry vines and cocoa","Taiga giants are spruce with snow on top in cold places"]},
+ {k:"ring",n:"Fairy circle",l:"A neat circle of mushrooms in open grass, with a single great mushroom nearby, a little unsettling.",
+  where:"Forest edges, meadows, dark forests; mushroom fields as a larger version",often:"About one every 800 blocks",size:"9–14 blocks across",
+  d:[["Ring of red and brown mushrooms","surface"],["Mycelium and podzol patches inside the ring","ground"],["One huge mushroom beside it","surface"],["A few flowers only inside the ring","surface"]],
+  v:["At night, rarely, a glow lichen trace on the huge mushroom's stem","Dark forest rings are wider and all brown"]},
+ {k:"thicket",n:"Berry thicket",l:"A dense tangle of sweet berry bushes and low leaf bushes with a deer track winding through.",
+  where:"Taiga, old-growth taiga, forest edges",often:"About one every 500 blocks of taiga",size:"14–22 blocks across",
+  d:[["Sweet berry bushes in clumps","surface"],["Low leaf bushes, one to two high","surface"],["A coarse dirt track winding through","ground"],["Dead bushes and ferns at the edges","surface"]],
+  v:["Some thickets have a fox den: a small dug hollow","Cold taiga thickets are snow-dusted"]},
+ {k:"scree",n:"Boulder scree",l:"Tumbled boulders and a gravel fan at the foot of a slope, lichen on the rocks and ferns between them.",
+  where:"Foot of hills and mountains, any temperate biome",often:"About one every 600 blocks of hill country",size:"16–28 blocks across",
+  d:[["Boulders of stone, andesite and mossy cobblestone, one to three blocks","surface"],["Gravel fan spreading downhill","ground"],["Moss carpet on boulder tops","on rock"],["Ferns and grass in the gaps","surface"]],
+  v:["Desert scree uses sandstone and terracotta","Cold scree uses packed ice and snow between rocks"]},
+ {k:"bones",n:"Bone yard",l:"The ribs of some enormous creature arching out of the ground, its skull half buried in the sand.",
+  where:"Deserts, badlands, savanna",often:"About one every 1,200 blocks of dry land",size:"16–26 blocks long",
+  d:[["Ribcage of bone blocks arching from the ground","surface"],["Spine and half-buried skull","surface"],["Coarse dirt and sand churned round it","ground"],["Dead bushes","surface"]],
+  v:["Badlands bones are stained (bone blocks with terracotta)","Rarely a buried chest of old trinkets under the skull"]},
+ {k:"ruin",n:"Overgrown ruin",l:"The broken walls of a small stone house, roofless, mossy, with a tree growing through one corner.",
+  where:"Forests, plains, meadows, hills",often:"About one every 900 blocks",size:"10–16 blocks across",
+  d:[["Broken walls of stone bricks, mossy and cracked, one to four high","surface"],["Vines on the walls","wall"],["Leaf litter (moss carpet) on the floor","ground"],["A fallen pillar","surface"],["A tree growing in one corner","surface"]],
+  v:["Desert ruins of sandstone, jungle ruins of mossy cobble with vines","Rarely a cellar hatch with a small room under it"]},
+ {k:"bees",n:"Beehive grove",l:"A ring of birches with wild bee nests, standing in a carpet of flowers.",
+  where:"Birch forests, flower forests, meadows",often:"About one every 700 blocks",size:"14–20 blocks across",
+  d:[["Four to six birch trees","surface"],["Bee nests under their leaves","on trees"],["Dense flower carpet of three or four kinds","surface"]],
+  v:["Meadow groves use oak instead of birch","Flower kinds follow the biome"]},
+ {k:"meadow",n:"Flower meadow",l:"Drifts of single flower kinds, the way real meadows grow, with one lone tree for scale.",
+  where:"Plains, meadows, flower forests, sunflower plains",often:"About one every 500 blocks of open land",size:"24–40 blocks across",
+  d:[["Drifts of one flower kind each (cornflower, oxeye daisy, poppy, allium)","surface"],["Tall grass between the drifts","surface"],["One lone tree","surface"]],
+  v:["Drift kinds chosen by biome and temperature","Sunflower plains get a sunflower drift"]}
+];
+
+// ---------- blocks ----------
+const C = {grass:"#62a03f",dirt:"#7b5636",path:"#9b8250",coarse:"#6d4c34",rooted:"#8a6646",podzol:"#6a4a2b",mycel:"#7f6d7c",sand:"#d9cb98",
+ stone:"#8e8e8e",andes:"#a19f9b",mcobble:"#6e8a5a",cobble:"#7c7c7c",gravel:"#8b8682",brick:"#7d7d7d",crack:"#6c6c6c",mbrick:"#667a56",
+ oak:"#6b5232",oakTop:"#b8945b",spruce:"#4a3524",birch:"#dcdad2",leaves:"#3e7d2b",bleaves:"#5f9a3e",sleaves:"#2e5334",
+ canvas:"#cdb78c",barrel:"#8a6338",hay:"#c9a43a",bone:"#e6dfc4",moss:"#5a8c34",nest:"#d6b158",mushB:"#9a7552",mushR:"#b8312b",stem:"#e3dccb",slab:"#9d9d9d",vine:"#3f7e2c"};
+const SHAPE = {moss:"carpet",path:"low",vine:"vine",slab:"slab"};
+const PLANT = {fern:["#4f8f3a"],grass:["#6aa848"],poppy:["#d23a2e"],corn:["#4a6fd8"],daisy:["#f2efe6"],allium:["#b06ad8"],dande:["#f0cf2e"],
+ redm:["#c8322b"],brownm:["#9a7552"],berry:["#c8323a"],dead:["#8a6a3a"],sapling:["#4f8f3a"],flame:["#ffb347"]};
+
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function Scene(seed){this.b=new Map();this.p=[];this.r=rng(seed);this.h={};this.fire=null}
+Scene.prototype.set=function(x,y,z,t){this.b.set(x+","+y+","+z,t)};
+Scene.prototype.get=function(x,y,z){return this.b.get(x+","+y+","+z)};
+Scene.prototype.plant=function(x,z,t){const y=this.top(x,z);if(y!=null&&!this.get(x,y+1,z))this.p.push([x,y+1,z,t])};
+Scene.prototype.top=function(x,z){return this.h[x+","+z]};
+// smooth value noise in 0..1, for ground patches that read as patches rather than confetti
+Scene.prototype.patch=function(x,z,sc,salt){const h=(i,j)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(salt||1,2246822519);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+  const fx=x/sc,fz=z/sc,i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,s=t=>t*t*(3-2*t);
+  return (h(i,j)*(1-s(u))+h(i+1,j)*s(u))*(1-s(v))+(h(i,j+1)*(1-s(u))+h(i+1,j+1)*s(u))*s(v)};
+Scene.prototype.ground=function(R,kind,slope){
+  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){
+    const y=Math.round(1.2*Math.sin(x*0.35+this.r()*0.3)*Math.cos(z*0.3)*0.6+(slope?slope*(-x)/R:0));
+    for(let k=y-2;k<=y;k++)this.set(x,k,z,k==y?(typeof kind=="function"?kind(x,z):kind):"dirt");
+    this.h[x+","+z]=y;}};
+Scene.prototype.paint=function(x,z,t){const y=this.top(x,z);if(y!=null)this.set(x,y,z,t)};
+Scene.prototype.on=function(x,z,dy,t){const y=this.top(x,z);if(y!=null)this.set(x,y+dy,z,t)};
+Scene.prototype.tree=function(x,z,log,leaf,h){const y=this.top(x,z);if(y==null)return;h=h||5;
+  for(let i=1;i<=h;i++)this.set(x,y+i,z,log);
+  for(let dy=h-2;dy<=h+1;dy++){const r=dy>=h?1:2;for(let a=-r;a<=r;a++)for(let c=-r;c<=r;c++){
+    if(Math.abs(a)==r&&Math.abs(c)==r&&this.r()<0.6)continue;if(!this.get(x+a,y+dy,z+c))this.set(x+a,y+dy,z+c,leaf)}}
+  return y+h};
+Scene.prototype.scatter=function(n,t,R,keep){for(let i=0;i<n;i++){const x=Math.round((this.r()*2-1)*R),z=Math.round((this.r()*2-1)*R);if(!keep||keep(x,z))this.plant(x,z,t)}};
+
+const BUILD = {
+ campsite(s){s.ground(10,"grass");
+  for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++){const d=Math.hypot(x,z);if(d<3.4&&d>0.5)s.paint(x,z,"path")}
+  s.fire=[0,s.top(0,0)+1,0];
+  [[-3,0,"z"],[3,0,"z"],[0,-3,"x"],[0,3,"x"]].forEach(([x,z,ax])=>{for(let k=-1;k<=1;k++)s.on(ax=="x"?x+k:x,ax=="z"?z+k:z,1,"oak")});
+  s.on(-5,4,1,"barrel");s.on(-6,4,1,"hay");s.on(-6,5,1,"oak");s.on(-5,5,1,"oak");s.on(-6,5,2,"oak");
+  s.tree(-8,-7,"oak","leaves",5);s.tree(8,6,"oak","leaves",6);
+  s.scatter(26,"grass",10,(x,z)=>Math.hypot(x,z)>4);s.scatter(10,"fern",10,(x,z)=>Math.hypot(x,z)>5)},
+ woodcutter(s){s.ground(11,(x,z)=>{const p=s.patch(x,z,4,3);return Math.hypot(x,z)<7&&p>0.62?"coarse":p<0.18?"rooted":"grass"});
+  [[-4,-3,1],[2,-5,2],[5,2,1],[-2,4,1],[-6,3,2],[4,-1,1]].forEach(([x,z,h])=>{for(let i=1;i<=h;i++)s.on(x,z,i,"oak")});
+  s.on(0,0,1,"oak");s.on(0,0,2,"slab");
+  for(let x=-8;x<=-5;x++)for(let z=-8;z<=-6;z++){s.on(x,z,1,"oak");if(z>-8)s.on(x,z,2,"oak");if(z==-7)s.on(x,z,3,"oak")}
+  s.tree(9,-8,"spruce","sleaves",7);s.tree(-9,8,"spruce","sleaves",6);s.tree(9,9,"spruce","sleaves",6);
+  s.scatter(9,"sapling",9);s.scatter(20,"grass",10)},
+ giant(s){s.ground(12,(x,z)=>s.patch(x,z,5,7)>0.68?"podzol":"grass");
+  const y0=s.top(0,0)+2;
+  for(let x=-9;x<=7;x++)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(a==0&&b==0&&x>-6&&x<6)continue;s.set(x,y0+b,a,"oak");}
+  for(let x=-8;x<=6;x++)if(s.r()<0.75){s.set(x,y0+2,0,s.r()<0.4?"mcobble":"moss");if(s.r()<0.4)s.set(x,y0+2,-1,"moss")}
+  for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)if(Math.hypot(a,b)<3.3)s.set(8,y0+b,a,s.r()<0.4?"rooted":"dirt");
+  const yb=s.top(-11,0);for(let i=1;i<=2;i++)for(let a=-1;a<=1;a++)s.set(-11,yb+i,a,"oak");
+  for(let x=-9;x<=7;x+=2){s.plant(x,2,s.r()<0.5?"redm":"brownm");s.plant(x+1,-2,"fern")}
+  s.tree(4,-9,"spruce","sleaves",8);s.tree(-5,9,"oak","leaves",7);s.scatter(18,"fern",12)},
+ ring(s){s.ground(10,"grass");
+  for(let i=0;i<22;i++){const a=i/22*Math.PI*2;const x=Math.round(Math.cos(a)*5),z=Math.round(Math.sin(a)*5);s.plant(x,z,i%3?"brownm":"redm")}
+  for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)if(Math.hypot(x,z)<4&&s.r()<0.35)s.paint(x,z,s.r()<0.5?"mycel":"podzol");
+  for(let i=0;i<5;i++)s.plant(Math.round((s.r()*2-1)*2),Math.round((s.r()*2-1)*2),"daisy");
+  const bx=7,bz=-5,by=s.top(bx,bz);for(let i=1;i<=5;i++)s.set(bx,by+i,bz,"stem");
+  for(let a=-2;a<=2;a++)for(let c=-2;c<=2;c++)if(Math.abs(a)+Math.abs(c)<4)s.set(bx+a,by+6,bz+c,"mushB");
+  s.scatter(30,"grass",10,(x,z)=>Math.hypot(x,z)>6)},
+ thicket(s){s.ground(11,"grass");
+  const path=x=>Math.round(Math.sin(x*0.35)*3);for(let x=-11;x<=11;x++){s.paint(x,path(x),"coarse");s.paint(x,path(x)+1,"coarse")}
+  for(let i=0;i<70;i++){const x=Math.round((s.r()*2-1)*10),z=Math.round((s.r()*2-1)*10);if(Math.abs(z-path(x))<2)continue;
+   if(s.r()<0.35){s.on(x,z,1,"sleaves");if(s.r()<0.4)s.on(x,z,2,"sleaves")}else s.plant(x,z,"berry")}
+  s.scatter(10,"dead",11,(x,z)=>Math.abs(x)>8||Math.abs(z)>8);s.scatter(10,"fern",11);
+  s.tree(-9,-9,"spruce","sleaves",8);s.tree(9,8,"spruce","sleaves",7)},
+ scree(s){s.ground(12,"grass",5);
+  for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){if(x>-2&&Math.abs(z)<(x+4)*0.8&&s.r()<0.75)s.paint(x,z,"gravel")}
+  for(let i=0;i<14;i++){const x=Math.round(s.r()*20-10),z=Math.round((s.r()*2-1)*9),r=s.r()<0.3?2:1;const t=["stone","andes","mcobble","cobble"][Math.floor(s.r()*4)];
+   for(let a=-r;a<=r;a++)for(let c=-r;c<=r;c++)for(let d=1;d<=r+1;d++)if(Math.hypot(a,c,d-1)<=r+0.3)s.on(x+a,z+c,d,t);
+   if(s.r()<0.5)s.on(x,z,r+2,"moss")}
+  s.scatter(24,"fern",12);s.scatter(18,"grass",12)},
+ bones(s){s.ground(12,(x,z)=>s.patch(x,z,5,9)>0.6?"coarse":"sand");
+  const y0=s.top(0,0),top=y0+6;
+  // the spine sags into the sand at the tail; ribs arch from it out and down into the ground
+  for(let x=-10;x<=6;x++)s.set(x,top-(x<-6?Math.round((-6-x)*1.2):0),0,"bone");
+  for(let x=-5;x<=5;x+=2){const len=x>3?4:5;for(let sd of[-1,1])for(let t=0;t<=1.0001;t+=0.05){
+    const z=sd*Math.round(len*Math.sin(t*Math.PI*0.62)),y=top-Math.round((top-y0+1)*t*t);s.set(x,y,z,"bone")}}
+  for(let a=-1;a<=1;a++)for(let b=0;b<=2;b++)for(let c=-1;c<=2;c++)if(!(b==2&&c==2))s.set(8+c,y0+b,a,"bone");
+  s.set(9,y0+1,-1,"sand");s.set(9,y0+1,1,"sand");
+  s.scatter(12,"dead",12)},
+ ruin(s){s.ground(10,"grass");
+  for(let x=-4;x<=4;x++)for(let z=-3;z<=3;z++){const edge=Math.abs(x)==4||Math.abs(z)==3;if(!edge){if(s.r()<0.6)s.on(x,z,1,"moss");continue}
+   if(z==3&&Math.abs(x)<=1)continue;const h=Math.max(1,Math.round(5-s.r()*2.5-(x>1?(x-1)*1.1:0)));
+   for(let i=1;i<=h;i++)s.on(x,z,i,s.r()<0.3?"mbrick":s.r()<0.3?"crack":"brick")}
+  for(let i=1;i<=3;i++){s.on(-4,-3,i,"brick")}
+  for(let z=-3;z<=3;z++)if(s.r()<0.5){const y=s.top(-4,z);for(let k=1;k<=3;k++)if(s.get(-4,y+k,z))s.set(-5,y+k,z,"vine")}
+  for(let x=-8;x<=-6;x++)s.on(x,5,1,"brick");s.on(-6,5,2,"slab");
+  s.tree(3,-2,"oak","leaves",6);s.scatter(30,"grass",10,(x,z)=>Math.abs(x)>4||Math.abs(z)>3);s.scatter(6,"fern",10)},
+ bees(s){s.ground(10,"grass");
+  [[-4,-3],[4,-4],[5,3],[-3,5],[0,0]].forEach(([x,z])=>{const t=s.tree(x,z,"birch","bleaves",5+Math.floor(s.r()*2));if(t&&s.r()<0.8)s.set(x+1,t-3,z,"nest")});
+  const fl=["poppy","dande","corn","allium"];for(let i=0;i<110;i++){const x=Math.round((s.r()*2-1)*9),z=Math.round((s.r()*2-1)*9);s.plant(x,z,fl[Math.floor(s.r()*fl.length)])}
+  s.scatter(20,"grass",10)},
+ meadow(s){s.ground(12,"grass");
+  const kinds=["corn","daisy","poppy","allium"];const ctr=[[-6,-5],[5,-6],[-5,6],[6,5]];
+  for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){let best=0,bd=1e9;ctr.forEach((c,i)=>{const d=Math.hypot(x-c[0],z-c[1])+s.r()*2;if(d<bd){bd=d;best=i}});
+   const r=s.r();if(bd<5.5&&r<0.65)s.plant(x,z,kinds[best]);else if(r<0.35)s.plant(x,z,"grass")}
+  s.tree(0,0,"oak","leaves",6)}
+};
+
+// ---------- three.js view ----------
+const fig=document.getElementById("fig"),load=document.getElementById("load");
+let renderer,scene3,camera,group,fireLight,flames=[],theta=0.8,phi=0.95,dist=34,auto=true,raf=0,lastT=0;
+function noiseTex(){const c=document.createElement("canvas");c.width=c.height=16;const g=c.getContext("2d");const r=rng(5);
+ for(let x=0;x<16;x++)for(let y=0;y<16;y++){const v=200+Math.floor(r()*55);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,1,1)}
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+function plantTex(kind,col){const c=document.createElement("canvas");c.width=c.height=16;const g=c.getContext("2d");
+ const px=(x,y,f)=>{g.fillStyle=f;g.fillRect(x,y,1,1)};const stem="#3f7a2d";
+ if(kind=="grass"||kind=="fern"||kind=="sapling"){for(let i=0;i<7;i++){const x=2+i*2,h=6+((i*37)%7);for(let y=15;y>15-h;y--)px(x+((y%3)?0:1),y,col)}}
+ else if(kind=="dead"){for(let y=15;y>5;y--)px(8,y,col);for(let i=0;i<5;i++){px(8-i,9-i,col);px(8+i,10-i,col)}}
+ else if(kind=="redm"||kind=="brownm"){for(let y=15;y>10;y--){px(7,y,"#e3dccb");px(8,y,"#e3dccb")}for(let x=4;x<12;x++)for(let y=8;y<11;y++)px(x,y,col);if(kind=="redm"){px(6,9,"#fff");px(10,8,"#fff")}}
+ else if(kind=="berry"){for(let i=0;i<40;i++){const x=1+((i*7)%14),y=4+((i*11)%12);px(x,y,"#2f6b2a")}for(let i=0;i<6;i++)px(3+((i*5)%11),6+((i*3)%8),col)}
+ else if(kind=="flame"){for(let y=15;y>2;y--){const w=Math.max(1,Math.round((15-y)*0.5*(y>8?1:(y-2)/6)));for(let x=8-w;x<=8+w;x++)px(x,y,y>11?"#ffd36b":col)}}
+ else{for(let y=15;y>7;y--)px(8,y,stem);px(7,11,stem);px(9,10,stem);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(Math.abs(a)+Math.abs(b)<3)px(8+a,5+b,col);px(8,5,kind=="daisy"?"#f0c43a":"#ffe27a")}
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+let NOISE;
+function init(){
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;fig.appendChild(renderer.domElement);
+ scene3=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,1,0.1,400);
+ scene3.add(new THREE.HemisphereLight(0xdfefff,0x4a3a28,0.75));
+ const sun=new THREE.DirectionalLight(0xfff1d6,0.85);sun.position.set(20,32,14);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:90});scene3.add(sun);
+ fireLight=new THREE.PointLight(0xff9a3c,0,14,2);scene3.add(fireLight);NOISE=noiseTex();
+ new ResizeObserver(size).observe(fig);size();controls();
+}
+function size(){const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();draw()}
+function build(reg){
+ if(group){scene3.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map&&o.material.map!==NOISE)o.material.map.dispose()})}
+ group=new THREE.Group();flames=[];
+ const s=new Scene(reg.k.split("").reduce((a,c)=>a*31+c.charCodeAt(0)|0,7));BUILD[reg.k](s);
+ const bySh={};s.b.forEach((t,key)=>{const sh=SHAPE[t]||"cube";(bySh[sh+"|"+t]=bySh[sh+"|"+t]||[]).push(key.split(",").map(Number))});
+ const geo={cube:new THREE.BoxGeometry(1,1,1),slab:new THREE.BoxGeometry(1,0.5,1).translate(0,-0.25,0),carpet:new THREE.BoxGeometry(1,0.07,1).translate(0,-0.465,0),
+  low:new THREE.BoxGeometry(1,0.94,1).translate(0,-0.03,0),vine:new THREE.BoxGeometry(0.08,1,1).translate(0.46,0,0)};
+ const m=new THREE.Matrix4(),col=new THREE.Color(),r=rng(11);
+ Object.entries(bySh).forEach(([k,list])=>{const [sh,t]=k.split("|");
+  const mat=new THREE.MeshLambertMaterial({map:NOISE,color:0xffffff});const mesh=new THREE.InstancedMesh(geo[sh],mat,list.length);
+  list.forEach((p,i)=>{m.makeTranslation(p[0],p[1],p[2]);mesh.setMatrixAt(i,m);col.set(C[t]||"#ff00ff");col.offsetHSL(0,0,(r()-0.5)*0.06);mesh.setColorAt(i,col)});
+  mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh)});
+ const byP={};s.p.forEach(p=>(byP[p[3]]=byP[p[3]]||[]).push(p));
+ if(s.fire){const [fx,fy,fz]=s.fire;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(1,0.4,1).translate(0,-0.3,0),new THREE.MeshLambertMaterial({color:0x4b3420}));base.position.set(fx,fy,fz);base.castShadow=true;group.add(base);
+  (byP.flame=byP.flame||[]).push([fx,fy,fz,"flame"]);fireLight.position.set(fx,fy+1.2,fz);fireLight.intensity=1.6}else fireLight.intensity=0;
+ const plane=new THREE.PlaneGeometry(0.9,0.9).translate(0,-0.05,0);
+ Object.entries(byP).forEach(([t,list])=>{const fl=t=="flame";
+  const mat=fl?new THREE.MeshBasicMaterial({map:plantTex(t,PLANT[t][0]),transparent:true,alphaTest:0.4,side:THREE.DoubleSide})
+   :new THREE.MeshLambertMaterial({map:plantTex(t,PLANT[t][0]),alphaTest:0.5,side:THREE.DoubleSide});
+  const mesh=new THREE.InstancedMesh(plane,mat,list.length*2);const q=new THREE.Quaternion(),sc=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
+  list.forEach((p,i)=>{for(let j=0;j<2;j++){q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/4+j*Math.PI/2);v.set(p[0],p[1],p[2]);m.compose(v,q,sc);mesh.setMatrixAt(i*2+j,m)}});
+  if(fl)flames.push(mesh);else mesh.castShadow=true;group.add(mesh)});
+ scene3.add(group);draw();
+}
+function draw(){if(!renderer)return;const y=Math.cos(phi)*dist,h=Math.sin(phi)*dist;camera.position.set(Math.cos(theta)*h,y,Math.sin(theta)*h);camera.lookAt(0,1,0);renderer.render(scene3,camera)}
+function loop(t){raf=requestAnimationFrame(loop);const dt=Math.min(50,t-(lastT||t));lastT=t;
+ if(auto&&!matchMedia("(prefers-reduced-motion: reduce)").matches)theta+=dt*0.00018;
+ if(fireLight.intensity>0)fireLight.intensity=1.4+Math.sin(t*0.013)*0.25+Math.sin(t*0.031)*0.15;draw()}
+function controls(){const el=renderer.domElement,pts=new Map();let pinch=0;
+ el.addEventListener("pointerdown",e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);auto=false});
+ el.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
+  if(pts.size==1){theta+=(e.clientX-p[0])*0.008;phi=Math.max(0.25,Math.min(1.45,phi-(e.clientY-p[1])*0.006))}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size==2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)dist=Math.max(12,Math.min(70,dist*pinch/d));pinch=d}});
+ const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0};el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+ el.addEventListener("wheel",e=>{e.preventDefault();dist=Math.max(12,Math.min(70,dist*(1+Math.sign(e.deltaY)*0.08)));auto=false},{passive:false})}
+document.getElementById("reset").addEventListener("click",()=>{theta=0.8;phi=0.95;dist=34;auto=true});
+
+// ---------- notes and votes ----------
+const votes={};let db=null,cur=R[0],local=false;
+const $=id=>document.getElementById(id);
+function chips(){$("chips").innerHTML=R.map(r=>`<button class="chip" type="button" data-k="${r.k}" aria-current="${r.k==cur.k}"><span class="dot ${votes[r.k]?.status||""}"></span>${r.n}</button>`).join("")}
+function tally(){const n=R.filter(r=>votes[r.k]?.status).length,a=R.filter(r=>votes[r.k]?.status=="approve").length;
+ $("tally").textContent=`${n} of ${R.length} decided · ${a} approved`}
+function show(k){cur=R.find(r=>r.k==k)||R[0];$("name").textContent=cur.n;$("line").textContent=cur.l;
+ $("facts").innerHTML=`<dt>Where</dt><dd>${cur.where}</dd><dt>How often</dt><dd>${cur.often}</dd><dt>Size</dt><dd>${cur.size}</dd>`;
+ $("details").innerHTML=cur.d.map(([t,p])=>`<li>${t} <span class="place">· ${p}</span></li>`).join("");
+ $("variants").innerHTML=cur.v.map(t=>`<li>${t}</li>`).join("");
+ const v=votes[cur.k]||{};document.querySelectorAll(".vote button").forEach(b=>b.setAttribute("aria-pressed",String(v.status==b.dataset.v)));
+ $("note").value=v.note||"";$("status").textContent=v.at?"Saved "+new Date(v.at).toLocaleString():"";
+ chips();tally();if(renderer)build(cur);if(location.hash!="#"+cur.k)history.replaceState(null,"","#"+cur.k)}
+async function save(k,patch){const v=Object.assign({},votes[k]||{},patch,{at:Date.now()});votes[k]=v;show(cur.k);$("status").textContent="Saving…";
+ try{if(db)await db.doc("votes/"+k).set({status:v.status||"",note:v.note||"",at:v.at,name:R.find(r=>r.k==k).n});
+  else localStorage.setItem("ga-region-votes",JSON.stringify(votes));
+  $("status").textContent=db?"Saved for Claude":"Saved on this device only";}
+ catch(e){$("status").textContent="Could not save ("+(e&&e.code||"error")+"). Try again.";}}
+$("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b)show(b.dataset.k)});
+document.querySelector(".vote").addEventListener("click",e=>{const b=e.target.closest("button");if(b)save(cur.k,{status:b.dataset.v,note:$("note").value})});
+$("saveNote").addEventListener("click",()=>save(cur.k,{note:$("note").value}));
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!=cur.k)show(k)});
+document.addEventListener("keydown",e=>{if(e.target.tagName=="TEXTAREA")return;const i=R.indexOf(cur);
+ if(e.key=="ArrowRight")show(R[(i+1)%R.length].k);if(e.key=="ArrowLeft")show(R[(i+R.length-1)%R.length].k)});
+
+try{init();load.remove();requestAnimationFrame(loop)}catch(e){load.textContent="3D preview unavailable in this viewer ("+e.message+")."}
+show((location.hash||"").slice(1)||R[0].k);
+(async()=>{
+ const timer=setTimeout(()=>{if(!db){$("tally").textContent="Votes can't be reached yet; you can still decide, they'll save once connected."}},10000);
+ try{db=window.claude&&await window.claude.use("db")}catch(e){db=null}
+ if(!db){clearTimeout(timer);local=true;try{Object.assign(votes,JSON.parse(localStorage.getItem("ga-region-votes")||"{}"))}catch(e){}
+  $("banner").hidden=false;$("banner").textContent="Votes can't be saved to this page here, so they stay on this device. Open the page in the Claude app to save them for Claude.";show(cur.k);return}
+ db.collection("votes").onSnapshot(snap=>{clearTimeout(timer);snap.docs.forEach(d=>{const x=d.data();const st=["approve","change","reject"].includes(x&&x.status)?x.status:"";
+   if(x&&R.some(r=>r.k==d.id))votes[d.id]={status:st,note:String(x.note||""),at:Number(x.at)||0}});
+  const ta=$("note");const typing=document.activeElement===ta;const keep=ta.value;show(cur.k);if(typing){ta.value=keep;ta.focus()}},
+  err=>{clearTimeout(timer);$("tally").textContent="Votes couldn't load ("+err.code+"); try reopening the page."});
+})();
+}
+</script>
+</body>
+</html>

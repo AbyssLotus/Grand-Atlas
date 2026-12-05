@@ -1,0 +1,76 @@
+{
+  "size": [
+    14,
+    18
+  ],
+  "aspect": [
+    0.85,
+    1.0
+  ],
+  "clear": 1.8,
+  "land": {
+    "biomes": [
+      "#minecraft:is_forest",
+      "#minecraft:is_taiga",
+      "minecraft:plains",
+      "minecraft:meadow",
+      "#minecraft:is_savanna",
+      "minecraft:snowy_plains"
+    ],
+    "water": "avoid",
+    "slope": [
+      0,
+      0.35
+    ]
+  },
+  "dressing": [
+    {
+      "type": "fire_ring",
+      "radius": 3,
+      "lit_chance": 0.25
+    },
+    {
+      "type": "log_seats",
+      "count": [
+        3,
+        4
+      ],
+      "distance": 3,
+      "length": 3
+    },
+    {
+      "type": "props",
+      "blocks": [
+        "minecraft:barrel",
+        "minecraft:hay_block",
+        "$log"
+      ],
+      "count": [
+        2,
+        3
+      ],
+      "distance": [
+        3,
+        6
+      ]
+    },
+    {
+      "type": "plants",
+      "blocks": [
+        {
+          "block": "minecraft:fern",
+          "weight": 2
+        },
+        {
+          "block": "minecraft:short_grass",
+          "weight": 3
+        }
+      ],
+      "density": 0.18,
+      "ring": [
+        0.55,
+        1.0
+      ]
+    }
+  ]
+}

@@ -68,6 +68,7 @@ public final class ModWorldgen {
         FEATURE_TYPES.register("cave_dressing", () -> AtlasFeature.adapt(new CaveDressing()));
         FEATURE_TYPES.register("set_piece_dressing", () -> AtlasFeature.adapt(new SetPieceDressing()));
         FEATURE_TYPES.register("fantasy_detail", () -> AtlasFeature.adapt(new FantasyDetail()));
+        FEATURE_TYPES.register("region_dressing", () -> AtlasFeature.adapt(new com.seaweed.grandatlas.world.region.dress.Dressing())); // regions (docs/REGIONS.md, D2)
         // Domus Mortus, the underworld dimension (mortus/; docs/UNDERWORLD_DESIGN.md)
         DENSITY_FUNCTION_TYPES.register("mortus_terrain", () -> com.seaweed.grandatlas.mortus.MortusTerrain.MAP_CODEC);
         BIOME_SOURCES.register("mortus", () -> com.seaweed.grandatlas.mortus.MortusBiomeSource.CODEC);
