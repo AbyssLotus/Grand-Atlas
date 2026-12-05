@@ -29,7 +29,8 @@ import net.minecraft.resources.ResourceLocation;
  * }</pre>
  */
 public record RegionType(List<Double> size, List<Double> aspect, Land land, String overlap, List<Child> children,
-                         List<Socket> sockets, boolean reserve, int onPad, List<com.google.gson.JsonElement> dressing, double clear) {
+                         List<Socket> sockets, boolean reserve, int onPad, List<com.google.gson.JsonElement> dressing, double clear,
+                         java.util.Map<ResourceLocation, Double> themes, boolean themeOnly) {
 
     public static final ResourceKey<Registry<RegionType>> REGISTRY =
             ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(GrandAtlas.MOD_ID, "region"));
@@ -81,7 +82,11 @@ public record RegionType(List<Double> size, List<Double> aspect, Land land, Stri
             net.minecraft.util.ExtraCodecs.JSON.listOf().optionalFieldOf("dressing", List.of()).forGetter(RegionType::dressing),
             // Trees and huge mushrooms keep out to this many times its footprint (0 none, 1 the footprint, 1.8
             // a ring past it, so the canopies of trees round it don't close over the middle).
-            Codec.doubleRange(0, 3).optionalFieldOf("clear", 0.0).forGetter(RegionType::clear)
+            Codec.doubleRange(0, 3).optionalFieldOf("clear", 0.0).forGetter(RegionType::clear),
+            // How much more or less often it fills land inside each theme (docs/THEMES.md), and whether it
+            // appears only inside the themes it names.
+            Codec.unboundedMap(ResourceLocation.CODEC, Codec.doubleRange(0, 100)).optionalFieldOf("themes", java.util.Map.of()).forGetter(RegionType::themes),
+            Codec.BOOL.optionalFieldOf("theme_only", false).forGetter(RegionType::themeOnly)
     ).apply(i, RegionType::new));
 
     static double lo(List<Double> range, double fallback) {

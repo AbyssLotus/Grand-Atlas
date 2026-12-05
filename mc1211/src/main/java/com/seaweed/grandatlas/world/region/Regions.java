@@ -75,7 +75,10 @@ public final class Regions {
     }
 
     public static void register(IEventBus modBus) {
-        modBus.addListener(DataPackRegistryEvent.NewRegistry.class, e -> e.dataPackRegistry(RegionType.REGISTRY, RegionType.CODEC));
+        modBus.addListener(DataPackRegistryEvent.NewRegistry.class, e -> {
+            e.dataPackRegistry(RegionType.REGISTRY, RegionType.CODEC);
+            e.dataPackRegistry(ThemeType.REGISTRY, ThemeType.CODEC);
+        });
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, e -> startAll(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> WORLDS.clear());
         RegionCommands.register();
@@ -143,7 +146,7 @@ public final class Regions {
         };
         long seed = core.seed() ^ FloorConfig.salt(level.dimension().location().toString());
         long t0 = System.nanoTime();
-        RegionWorld world = new RegionWorld(core.floor(), spec, seed, probe);
+        RegionWorld world = new RegionWorld(core.floor(), spec, seed, probe, core.world().themes());
         if (world.bounded()) {
             RegionMap map = world.whole();
             Map<String, Integer> counts = new java.util.TreeMap<>();
@@ -201,7 +204,9 @@ public final class Regions {
         }
         List<RegionDef.SocketDef> sockets = new ArrayList<>();
         for (RegionType.Socket s : t.sockets()) sockets.add(new RegionDef.SocketDef(s.name(), s.on(), s.count()));
+        Map<String, Double> themes = new HashMap<>();
+        t.themes().forEach((k, v) -> themes.put(k.toString(), v));
         return new RegionDef(id, RegionType.lo(t.size(), 64), RegionType.hi(t.size(), 64), RegionType.lo(t.aspect(), 0.5),
-                RegionType.hi(t.aspect(), 0.9), land, overlap, children, sockets, t.reserve(), t.onPad());
+                RegionType.hi(t.aspect(), 0.9), land, overlap, children, sockets, t.reserve(), t.onPad(), themes, t.themeOnly());
     }
 }

@@ -26,12 +26,15 @@ public final class DressCtx {
     public final ChunkGenerator generator;
     public final Region region;
     public final Palette palette;
+    /** The terrain core: the planned ground, the same from every chunk (unlike the blocks, which may not be there yet). */
+    public final com.seaweed.grandatlas.core.AtlasCore core;
     /** The chunk being decorated: its first block's x and z. */
     public final int x0, z0;
     private final Map<String, BlockState> parsed = new HashMap<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
-    DressCtx(WorldGenLevel level, ChunkGenerator generator, Region region, Palette palette, int x0, int z0) {
+    DressCtx(WorldGenLevel level, ChunkGenerator generator, Region region, Palette palette, int x0, int z0, com.seaweed.grandatlas.core.AtlasCore core) {
+        this.core = core;
         this.level = level;
         this.generator = generator;
         this.region = region;
@@ -63,6 +66,11 @@ public final class DressCtx {
     public boolean dry(int x, int z) {
         int y = ground(x, z);
         return level.getFluidState(pos.set(x, y + 1, z)).isEmpty() && level.getFluidState(pos.set(x, y, z)).isEmpty();
+    }
+
+    /** The top of the planned ground at a column (the core's, before rivers' banks are dressed): any chunk may ask. */
+    public int planned(int x, int z) {
+        return core.column(x, z).surfaceY();
     }
 
     public BlockState get(int x, int y, int z) {
@@ -108,6 +116,15 @@ public final class DressCtx {
         double c = Math.cos(region.angle()), s = Math.sin(region.angle());
         double lu = Math.cos(angle) * region.a() * share, lv = Math.sin(angle) * region.b() * share;
         return new int[] {(int) Math.floor(region.x() + lu * c - lv * s), (int) Math.floor(region.z() + lu * s + lv * c)};
+    }
+
+    /**
+     * The spot a centred piece stands on: the centre, or with {@code offset} above 0 a point that far out
+     * (as a share of the footprint), in one direction per region, so every piece given an offset meets there.
+     */
+    public int[] anchor(double offset) {
+        if (offset <= 0) return new int[] {(int) Math.floor(region.x()), (int) Math.floor(region.z())};
+        return point(rng(0xF1AEL).nextDouble() * Math.PI * 2, offset);
     }
 
     /** A random point inside the footprint, out to {@code within} of its size. */

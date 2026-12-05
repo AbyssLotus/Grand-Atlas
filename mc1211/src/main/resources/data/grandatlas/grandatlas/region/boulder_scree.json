@@ -7,6 +7,11 @@
     0.6,
     1.0
   ],
+  "themes": {
+    "grandatlas:frostlands": 1.2,
+    "grandatlas:sand_sea": 1.5,
+    "grandatlas:emerald_tropics": 0.6
+  },
   "land": {
     "water": "avoid",
     "slope": [

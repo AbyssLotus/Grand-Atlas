@@ -1,0 +1,60 @@
+{
+  "size": [
+    16,
+    26
+  ],
+  "aspect": [
+    0.7,
+    1.0
+  ],
+  "clear": 1.6,
+  "theme_only": true,
+  "themes": {
+    "grandatlas:frostlands": 1
+  },
+  "land": {
+    "biomes": [
+      "minecraft:snowy_plains",
+      "minecraft:ice_spikes",
+      "minecraft:snowy_slopes"
+    ],
+    "water": "avoid",
+    "slope": [
+      0,
+      0.5
+    ]
+  },
+  "dressing": [
+    {
+      "type": "ice_spikes",
+      "count": [
+        6,
+        10
+      ],
+      "height": [
+        4,
+        16
+      ],
+      "within": 0.75,
+      "lean_chance": 0.35
+    },
+    {
+      "type": "plants",
+      "blocks": [
+        {
+          "block": "minecraft:snow[layers=1]",
+          "weight": 3
+        },
+        {
+          "block": "minecraft:snow[layers=2]",
+          "weight": 2
+        }
+      ],
+      "density": 0.3,
+      "ring": [
+        0.5,
+        1.0
+      ]
+    }
+  ]
+}

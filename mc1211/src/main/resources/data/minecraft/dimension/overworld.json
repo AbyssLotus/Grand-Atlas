@@ -137,10 +137,55 @@
           {
             "region": "grandatlas:flower_meadow",
             "weight": 4
+          },
+          {
+            "region": "grandatlas:ice_spikes",
+            "weight": 2.5
+          },
+          {
+            "region": "grandatlas:frozen_pond",
+            "weight": 3
+          },
+          {
+            "region": "grandatlas:snow_hut",
+            "weight": 2
+          },
+          {
+            "region": "grandatlas:oasis",
+            "weight": 2
+          },
+          {
+            "region": "grandatlas:sunken_ruin",
+            "weight": 2
+          },
+          {
+            "region": "grandatlas:caravan_camp",
+            "weight": 2.5
+          },
+          {
+            "region": "grandatlas:waterfall_grotto",
+            "weight": 2.5
+          },
+          {
+            "region": "grandatlas:bamboo_grove",
+            "weight": 4
+          },
+          {
+            "region": "grandatlas:stepped_shrine",
+            "weight": 1.5
           }
         ],
         "density": 0.01,
-        "spacing": 48
+        "spacing": 48,
+        "themes": {
+          "list": [
+            "grandatlas:frostlands",
+            "grandatlas:sand_sea",
+            "grandatlas:emerald_tropics"
+          ],
+          "cell": 5000,
+          "chance": 0.85
+        }
       }
     }
   }

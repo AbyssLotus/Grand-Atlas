@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Atlas Themes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a naturalist's atlas of whole lands, warm and plain, like the region dressing page it follows.
+   IDEA: an atlas plate: a map of where themed lands fall, then a specimen case for each land's new places.
+   PICTURE: a drawn world map with three themed lands tinted over ordinary country; then live voxel dioramas.
+   COLOUR and TYPE: each theme brings its own colour (frost blue, sand gold, emerald); Alegreya + Alegreya Sans.
+   LAYOUT: phone first: title, map, theme tabs, theme brief with vote, new places with diorama and vote. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1e8,#121a15);--panel:light-dark(#ffffff,#1b2620);--ink:light-dark(#1d261f,#e8eee6);
+--soft:light-dark(#5a6a5c,#a9b8aa);--line:light-dark(#d5ddd1,#2c3a31);--moss:light-dark(#3f6b33,#8fc178);--fire:#e8892b;--fireInk:light-dark(#9a4f0b,#f3a95a);
+--ok:light-dark(#2f7a3b,#78c987);--chg:light-dark(#9a6a08,#f0c25a);--no:light-dark(#a1312a,#ef8a80);--sky:light-dark(#cfe0e6,#1a2a33);--theme:#9cc6ef}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 8px;max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,6vw,46px)/1.05 Alegreya,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.lede{margin:0;color:var(--soft);max-width:68ch}
+.tally{margin-top:10px;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.mapcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:12px 0 16px}
+.map{position:relative;height:min(52vh,420px);min-height:260px}.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;padding:10px 14px;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+.tabs,.chips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 0 12px}
+.rev{border-left:3px solid var(--theme);padding:.4em .7em;margin:.4em 0;background:var(--panel);font-size:.92em}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+padding:0 14px;height:44px;font:500 15px "Alegreya Sans",sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer}
+.tab{height:48px;font-weight:700;font-size:16px}
+.chip[aria-current=true]{border-color:var(--theme);box-shadow:inset 0 0 0 2px var(--theme)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.approve{background:var(--ok)}.dot.change{background:var(--chg)}.dot.reject{background:var(--no)}
+.brief{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--theme);border-radius:14px;padding:18px;margin-bottom:18px}
+h2{font:700 32px/1.1 Alegreya,Georgia,serif;margin:0 0 4px}
+h3{font:700 20px/1.2 Alegreya,Georgia,serif;margin:18px 0 6px}
+h4{font:700 16px/1.3 "Alegreya Sans";margin:12px 0 4px}
+.line{margin:0 0 12px;color:var(--soft)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}
+dt{font-weight:700}dd{margin:0}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+.place{font-size:13px;color:var(--fireInk);white-space:nowrap}
+main{display:grid;gap:18px;padding-bottom:28px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.stage{position:sticky;top:12px}}
+.stage{background:var(--sky);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.fig{position:relative;min-height:320px;height:min(58vh,500px)}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hint{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;font-size:13px;color:var(--soft);border-top:1px solid var(--line);background:var(--panel)}
+.hint button{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px "Alegreya Sans";cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);font-size:15px;padding:16px;text-align:center}
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.vote{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.vote button{height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 16px "Alegreya Sans";cursor:pointer}
+.vote button[aria-pressed=true][data-v=approve]{background:var(--ok);color:#fff;border-color:var(--ok)}
+.vote button[aria-pressed=true][data-v=change]{background:var(--chg);color:#1d1500;border-color:var(--chg)}
+.vote button[aria-pressed=true][data-v=reject]{background:var(--no);color:#fff;border-color:var(--no)}
+label{display:block;font-weight:700;margin:12px 0 6px}
+textarea{width:100%;min-height:84px;font:16px/1.4 "Alegreya Sans";padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.save{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--moss);color:light-dark(#fff,#0f1a10);font:700 15px "Alegreya Sans";cursor:pointer}
+.status{font-size:14px;color:var(--soft)}
+.banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--chg);font-size:14px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+footer{padding:0 max(4vw,16px) 28px;color:var(--soft);font-size:14px;max-width:1240px;margin:0 auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>Themes, part one: three whole lands</h1>
+  <p class="lede">Proposed environmental themes for Grand Atlas (phase T1). A theme makes a whole area, 3 to 6 km across, feel like one place: it pushes the climate, favours certain biomes and landforms, and brings its own small places. About half the world is themed; ordinary Grand Atlas land lies between. Approve, change or reject each theme and each new place. Nothing is built until you approve.</p>
+  <div class="tally" id="tally">Loading your votes…</div>
+</header>
+<div class="wrap">
+  <div id="banner" class="banner" hidden></div>
+  <section class="mapcard" aria-label="Where themed lands fall">
+    <div class="map" id="map"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <nav class="tabs" id="tabs" aria-label="Themes"></nav>
+  <section class="brief" id="brief" aria-live="polite"></section>
+  <h3>New places in this land</h3>
+  <nav class="chips" id="chips" aria-label="New places"></nav>
+  <main>
+    <section class="stage" aria-label="3D preview">
+      <div class="fig" id="fig"><div class="load" id="load">Building the scene…</div></div>
+      <div class="hint"><span>Drag to turn · pinch or scroll to zoom</span><button id="reset" type="button">Reset view</button></div>
+    </section>
+    <section class="notes" id="place" aria-live="polite"></section>
+  </main>
+</div>
+<footer>The map is an illustration of how much of a world is themed and how big a theme is, not a real seed. Scenes are previews built from block shapes and colours; all blocks are vanilla. Names are working names. Your verdicts and notes save to this page, where Claude reads them.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ---------- the themes ----------
+const T = [
+ {k:"frost",n:"Frostlands",col:"#8fbfeb",l:"A land of snowfields, frozen lakes and high white ranges, where the cold shapes everything.",
+  climate:"Pushed cold: snow lies year round over most of it, rivers and lakes freeze.",
+  biomes:"Snowy plains, snowy taiga, groves, snowy slopes, frozen peaks, ice spikes, frozen rivers and lakes.",
+  landforms:"More mountain ranges and misty peaks, fjords where it meets the sea, glacial lake districts and tarns.",
+  fav:["Berry thicket (snow-dusted)","Boulder scree","Fallen giant (spruce, snow on top)","Old campsite (spruce, in the snow)"],
+  neu:["ice_spikes","frozen_pond","snow_hut"]},
+ {k:"sand",n:"Sand Sea",col:"#e2bd6a",l:"An ocean of dunes broken by mesas and dry lake beds, with water where you least expect it.",
+  climate:"Pushed hot and dry: almost no rain, few trees.",
+  biomes:"Desert, badlands (wooded and eroded), savanna only at its edges.",
+  landforms:"Dune seas, rock desert, playas, canyon plateaus and mesas.",
+  fav:["Bone yard","Boulder scree (sandstone and terracotta)","Old campsite (acacia)"],
+  neu:["oasis","sunken_ruin","caravan_camp"]},
+ {k:"tropics",n:"Emerald Tropics",col:"#4fb06a",l:"Dense green country of jungle, bamboo and falling water, warm and wet all year.",
+  climate:"Pushed hot and wet: the wettest land in the world.",
+  biomes:"Jungle, sparse jungle, bamboo jungle; mangroves and beaches where it meets the sea.",
+  landforms:"Rolling lowlands and hills, tepuis, karst towers, many waterfalls.",
+  fav:["Fallen giant (jungle wood, vines and cocoa)","Beehive grove and flower meadow at its drier edges"],
+  neu:["waterfall_grotto","bamboo_grove","stepped_shrine"]}
+];
+// ---------- the new places ----------
+const R = [
+ {k:"ice_spikes",t:"frost",n:"Ice spike field",rev:"Revised for your note: every spike now tapers from a wide base (3 to 7 blocks across) to a single-block tip, so they read as spikes, not pillars.",l:"A cluster of tall packed-ice spikes rising out of a snowfield, glinting blue, each one wide at the base and sharp at the tip.",
+  where:"Snowy plains and slopes in the Frostlands",often:"About one every 900 blocks",size:"16–26 blocks across",
+  d:[["Packed-ice spikes, 4 to 16 high, tapering from a base 3 to 7 blocks wide to a one-block tip","surface"],["Blue ice cores in the largest","surface"],["Snow layers drifted round their feet","ground"]],
+  v:["Some fields lean one way, as if the wind made them"]},
+ {k:"frozen_pond",t:"frost",n:"Frozen pond",l:"A small round pond frozen over, a fishing hole cut in the ice, a log to sit on and a cold fire.",
+  where:"Level snowy ground in the Frostlands",often:"About one every 700 blocks",size:"12–16 blocks across",
+  d:[["Pond frozen over with ice, one or two holes of open water","ground"],["Snow banks round the shore","ground"],["A log seat and a campfire (out) on the bank","surface"],["Spruce saplings at the edge","surface"]],
+  v:["Larger ponds have two or three holes and a second seat"]},
+ {k:"snow_hut",t:"frost",n:"Snow hut camp",rev:"Revised for your note: the hut is Minecraft's own igloo, placed as-is (its hidden basement chance included), with a chance of one extra thing outside.",l:"Minecraft's own igloo, sometimes with something extra outside: a fire, a woodpile, a fishing hole or a sled of supplies.",
+  where:"Snowy plains and taiga in the Frostlands",often:"About one every 1,000 blocks",size:"12–16 blocks across",
+  d:[["The vanilla igloo, unchanged (minecraft:igloo template, same basement chance as vanilla)","surface"],["About 60%: one extra outside, picked from a campfire (out) with a log seat, a spruce woodpile, a fishing hole in nearby ice, or a barrel and chest on a spruce-slab sled","surface"],["Snow layers drifted round it","ground"]],
+  v:["Rarely two extras","Vanilla igloos elsewhere stay as they are; this one is in addition, in the Frostlands"]},
+ {k:"oasis",t:"sand",n:"Oasis",l:"A spring-fed pool ringed with grass and palms, cane at the water's edge, in the middle of the dunes.",
+  where:"Flat desert in the Sand Sea",often:"About one every 1,200 blocks",size:"16–24 blocks across",
+  d:[["Pool of water, a block or two deep","ground"],["Ring of grass and sand round it","ground"],["Three to five palms (jungle wood, leaning)","surface"],["Sugar cane and ferns at the water's edge","water's edge"]],
+  v:["Larger oases have a second pool and a small campsite"]},
+ {k:"sunken_ruin",t:"sand",n:"Sunken ruin",l:"Sandstone pillars and a broken arch half drowned in the dunes, steps leading down into the sand.",
+  where:"Desert and dune seas in the Sand Sea",often:"About one every 1,100 blocks",size:"14–22 blocks across",
+  d:[["Sandstone and cut sandstone pillars, some broken","surface"],["A half-buried wall with an arch, chiseled sandstone trim","surface"],["Steps leading down into the sand","surface"],["Dead bushes","surface"]],
+  v:["Badlands ruins of terracotta and red sandstone","Rarely a small buried room under the steps (later)"]},
+ {k:"caravan_camp",t:"sand",n:"Caravan camp",l:"A stopping place for travellers: shade awnings on posts, a fire ring and supplies piled up.",
+  where:"Desert edges and savanna in the Sand Sea",often:"About one every 900 blocks",size:"14–20 blocks across",
+  d:[["Two shade awnings of wool on fence posts","surface"],["Fire ring (out) with log seats","surface"],["Barrels, hay bales and a tethering post","surface"],["Packed sand and coarse dirt underfoot","ground"]],
+  v:["Awnings in the local colours (brown, orange, red)"]},
+ {k:"waterfall_grotto",t:"tropics",n:"Waterfall grotto",l:"A mossy rock face with a thin waterfall dropping into a deep green pool, vines hanging all round.",
+  where:"Hills and slopes in the Emerald Tropics",often:"About one every 900 blocks",size:"14–20 blocks across",
+  d:[["A short cliff of stone and mossy cobblestone","surface"],["A thin waterfall into a round pool","water"],["Vines and moss on the rock","wall"],["Ferns and jungle bushes round the pool","surface"]],
+  v:["Some grottoes have a small cave behind the fall"]},
+ {k:"bamboo_grove",t:"tropics",n:"Bamboo grove",rev:"Revised for your note: the outline is a ragged blob from noise, with lobes, bays, gaps and stray clumps outside it, never a circle.",l:"A thicket of tall bamboo, close-packed and swaying, on dark podzol, its edge ragged and uneven.",
+  where:"Jungle and bamboo jungle in the Emerald Tropics",often:"About one every 600 blocks",size:"14–22 blocks across",
+  d:[["Bamboo, 6 to 14 high, in a very irregular patch: noisy outline, lobes and bays, clearings inside, outlier clumps","surface"],["Podzol underfoot","ground"],["Jungle bushes and ferns at the edges","surface"]],
+  v:["Groves by water have a clear path to it"]},
+ {k:"stepped_shrine",t:"tropics",n:"Overgrown stepped shrine",l:"A small three-tier stone shrine swallowed by the jungle, a stair up one side and an altar on top.",
+  where:"Jungle in the Emerald Tropics",often:"About one every 1,400 blocks",size:"14–18 blocks across",
+  d:[["Three tiers of cobblestone and mossy cobblestone","surface"],["A stair up one side","surface"],["An altar of chiseled stone bricks on top","surface"],["Vines over every face, jungle trees round it","wall"]],
+  v:["An original design, not the vanilla jungle temple","Rarely a hidden chest in the altar (later)"]}
+];
+
+// ---------- blocks ----------
+const C = {grass:"#62a03f",dirt:"#7b5636",coarse:"#6d4c34",podzol:"#6a4a2b",sand:"#dccb95",snow:"#f2f5f8",snowl:"#f6f8fb",snowb:"#d5e2ef",ice:"#a8c9f2",pice:"#8db4ea",bice:"#5d8fe0",
+ water:"#3f76c4",stone:"#8e8e8e",mcobble:"#6e8a5a",cobble:"#7c7c7c",sandst:"#d9c58c",csand:"#cdb37a",chis:"#c9ad6c",cbrick:"#8f8f8f",
+ oak:"#6b5232",spruce:"#4a3524",sleaves:"#2e5334",jlog:"#5b4a2b",jleaves:"#2f8027",acacia:"#8a5a35",barrel:"#8a6338",hay:"#c9a43a",
+ wool:"#9a6a3c",wool2:"#c96b2a",fence:"#8a6a45",vine:"#3f7e2c",moss:"#5a8c34",cactus:"#4f8a34"};
+const SHAPE = {snowl:"carpet",moss:"carpet",vine:"vine",water:"low"};
+const PLANT = {fern:["#4f8f3a"],grass:["#6aa848"],dead:["#8a6a3a"],sapling:["#3f6f3a"],cane:["#8bc24a"],bamboo:["#6e9e2f"],flame:["#ffb347"]};
+
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function Scene(seed){this.b=new Map();this.p=[];this.r=rng(seed);this.h={};this.fire=null}
+Scene.prototype.set=function(x,y,z,t){this.b.set(x+","+y+","+z,t)};
+Scene.prototype.get=function(x,y,z){return this.b.get(x+","+y+","+z)};
+Scene.prototype.del=function(x,y,z){this.b.delete(x+","+y+","+z)};
+Scene.prototype.plant=function(x,z,t){const y=this.top(x,z);if(y!=null&&!this.get(x,y+1,z))this.p.push([x,y+1,z,t])};
+Scene.prototype.plantAt=function(x,y,z,t){this.p.push([x,y,z,t])};
+Scene.prototype.top=function(x,z){return this.h[x+","+z]};
+Scene.prototype.patch=function(x,z,sc,salt){const h=(i,j)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(salt||1,2246822519);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+  const fx=x/sc,fz=z/sc,i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,s=t=>t*t*(3-2*t);
+  return (h(i,j)*(1-s(u))+h(i+1,j)*s(u))*(1-s(v))+(h(i,j+1)*(1-s(u))+h(i+1,j+1)*s(u))*s(v)};
+Scene.prototype.ground=function(R,kind,amp){amp=amp==null?0.6:amp;
+  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){
+    const y=Math.round(1.2*Math.sin(x*0.35+this.r()*0.3)*Math.cos(z*0.3)*amp);
+    for(let k=y-2;k<=y;k++)this.set(x,k,z,k==y?(typeof kind=="function"?kind(x,z):kind):(kind=="sand"||kind=="snow"?kind:"dirt"));
+    this.h[x+","+z]=y;}};
+Scene.prototype.paint=function(x,z,t){const y=this.top(x,z);if(y!=null)this.set(x,y,z,t)};
+Scene.prototype.on=function(x,z,dy,t){const y=this.top(x,z);if(y!=null)this.set(x,y+dy,z,t)};
+Scene.prototype.tree=function(x,z,log,leaf,h){const y=this.top(x,z);if(y==null)return;h=h||5;
+  for(let i=1;i<=h;i++)this.set(x,y+i,z,log);
+  for(let dy=h-2;dy<=h+1;dy++){const r=dy>=h?1:2;for(let a=-r;a<=r;a++)for(let c=-r;c<=r;c++){
+    if(Math.abs(a)==r&&Math.abs(c)==r&&this.r()<0.6)continue;if(!this.get(x+a,y+dy,z+c))this.set(x+a,y+dy,z+c,leaf)}}
+  return y+h};
+Scene.prototype.scatter=function(n,t,R,keep){for(let i=0;i<n;i++){const x=Math.round((this.r()*2-1)*R),z=Math.round((this.r()*2-1)*R);if(!keep||keep(x,z))this.plant(x,z,t)}};
+Scene.prototype.pond=function(cx,cz,r,fill,depth){for(let x=-Math.ceil(r);x<=Math.ceil(r);x++)for(let z=-Math.ceil(r);z<=Math.ceil(r);z++){
+  if(Math.hypot(x,z)>r)continue;const X=cx+x,Z=cz+z,y=this.top(X,Z);if(y==null)continue;
+  for(let d=0;d<depth;d++)this.set(X,y-d,Z,d==0?fill:"water");this.set(X,y-depth,Z,"sand")}};
+
+const BUILD = {
+ ice_spikes(s){s.ground(12,"snow",0.4);
+  const spikes=[[0,0,16,3],[5,-4,10,2],[-5,3,11,2],[-2,-6,6,1],[6,5,8,2],[-7,-3,5,1],[2,7,6,1],[8,0,4,1],[-6,7,7,1],[1,-9,4,1]];
+  spikes.forEach(([x,z,h,r0])=>{const y=s.top(x,z);
+   for(let k=1;k<=h;k++){const r=r0*Math.pow(1-(k-1)/h,1.3)+0.35;const R=Math.ceil(r);
+    for(let a=-R;a<=R;a++)for(let c=-R;c<=R;c++){if(Math.hypot(a,c)>r)continue;
+     s.set(x+a,y+k,z+c,h>9&&a==0&&c==0&&k>2&&k<h-3?"bice":"pice")}}});
+  for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++)if(s.patch(x,z,3,4)>0.6&&!s.get(x,s.top(x,z)+1,z))s.on(x,z,1,"snowl")},
+ frozen_pond(s){s.ground(10,"snow",0.3);s.pond(0,0,4.6,"ice",2);
+  s.set(1,s.top(1,1),1,"water");s.set(-2,s.top(-2,-1),-1,"water");
+  for(let a=0;a<28;a++){const t=a/28*Math.PI*2,x=Math.round(Math.cos(t)*6),z=Math.round(Math.sin(t)*6);if(s.r()<0.7)s.on(x,z,1,"snowl")}
+  for(let k=-1;k<=1;k++)s.on(6+k,-3,1,"spruce");s.fire=[7,s.top(7,-5)+1,-5];
+  s.tree(-8,-7,"spruce","sleaves",7);s.tree(8,7,"spruce","sleaves",6);s.scatter(6,"sapling",10,(x,z)=>Math.hypot(x,z)>7)},
+ snow_hut(s){s.ground(10,"snow",0.3);const y0=s.top(0,0);
+  // vanilla igloo top: 7x7 snow dome, 3 inside, entrance on +x
+  const L=[[0,"..XXX..|.X...X.|X.....X|X.....X|X.....X|.X...X.|..XXX.."],[1,"..XXX..|.X...X.|X.....X|X.....X|X.....X|.X...X.|..XXX.."],[2,"..XXX..|.X...X.|X.....X|X......|X.....X|.X...X.|..XXX.."],[3,"...X...|..XXX..|.XX.XX.|XX...XX|.XX.XX.|..XXX..|...X..."],[4,".......|...X...|..XXX..|.XXXXX.|..XXX..|...X...|......."]];
+  L.forEach(([dy,rows])=>rows.split("|").forEach((row,i)=>[...row].forEach((ch,j)=>{if(ch=="X")s.set(j-3,y0+1+dy,i-3,"snowb")})));
+  for(const dz of [-1,1])for(let k=1;k<=2;k++)s.set(4,y0+k,dz,"snowb");s.set(4,y0+3,0,"snowb");s.del(3,y0+1,0);s.del(3,y0+2,0);
+  // the extra: a campfire and log seat
+  s.fire=[7,s.top(7,3)+1,3];for(let k=-1;k<=1;k++)s.on(7+k,5,1,"spruce");
+  for(let x=-10;x<=10;x++)for(let z=-10;z<=10;z++)if(Math.hypot(x,z)>4.5&&s.patch(x,z,3,9)>0.62)s.on(x,z,1,"snowl");
+  s.tree(-8,-7,"spruce","sleaves",7)},
+ oasis(s){s.ground(12,(x,z)=>Math.hypot(x,z)<7.5?"grass":"sand",0.8);s.pond(0,0,4.2,"water",2);
+  const palm=(x,z,h,dx,dz)=>{const y=s.top(x,z);let px=x,pz=z;for(let k=1;k<=h;k++){if(k==Math.round(h*0.6)){px+=dx;pz+=dz}s.set(px,y+k,pz,"jlog")}
+   const ty=y+h+1;s.set(px,ty,pz,"jleaves");[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,c])=>{for(let k=1;k<=3;k++)s.set(px+a*k,ty-(k==3?1:0),pz+c*k,"jleaves")})};
+  palm(5,2,6,1,0);palm(-4,5,7,0,1);palm(-5,-4,5,-1,0);palm(3,-6,6,0,-1);
+  for(let a=0;a<20;a++){const t=a/20*Math.PI*2,x=Math.round(Math.cos(t)*5),z=Math.round(Math.sin(t)*5);if(s.r()<0.55){const y=s.top(x,z);for(let k=1;k<=1+Math.floor(s.r()*3);k++)s.plantAt(x,y+k,z,"cane")}}
+  s.scatter(12,"fern",7,(x,z)=>Math.hypot(x,z)>5);s.scatter(5,"dead",12,(x,z)=>Math.hypot(x,z)>9)},
+ sunken_ruin(s){s.ground(12,"sand",1.4);
+  [[-5,-4,6],[-5,0,3],[-5,4,5],[5,-4,4],[5,4,2],[0,-6,5]].forEach(([x,z,h])=>{const y=s.top(x,z);for(let k=1;k<=h;k++)s.set(x,y+k,z,k==h&&h>4?"chis":"csand")});
+  const y=s.top(0,3);for(let x=-3;x<=3;x++){for(let k=0;k<=4;k++){if(Math.abs(x)<=1&&k<=2)continue;s.set(x,y+k-1,3,k==4?"chis":"sandst")}}
+  for(let k=0;k<4;k++)for(let x=-1;x<=1;x++){s.set(x,y-k,4+k,"sandst");for(let up=1;up<=3;up++)s.del(x,y-k+up,4+k)}
+  s.scatter(7,"dead",12)},
+ caravan_camp(s){s.ground(10,(x,z)=>s.patch(x,z,4,6)>0.6?"coarse":"sand",0.4);s.fire=[0,s.top(0,0)+1,0];
+  [[-3,0,"z"],[3,0,"z"],[0,3,"x"]].forEach(([x,z,ax])=>{for(let k=-1;k<=1;k++)s.on(ax=="x"?x+k:x,ax=="z"?z+k:z,1,"acacia")});
+  const awning=(x0,z0,w,d,col)=>{const y=s.top(x0,z0);for(const [a,c] of [[0,0],[w-1,0],[0,d-1],[w-1,d-1]])for(let k=1;k<=3;k++)s.set(x0+a,y+k,z0+c,"fence");
+   for(let a=0;a<w;a++)for(let c=0;c<d;c++)s.set(x0+a,y+4,z0+c,col)};
+  awning(-8,-7,4,3,"wool");awning(4,-7,3,4,"wool2");
+  s.on(-6,5,1,"barrel");s.on(-5,5,1,"barrel");s.on(-6,6,1,"hay");s.on(6,5,1,"hay");for(let k=1;k<=2;k++)s.on(7,1,k,"fence");
+  s.scatter(5,"dead",10,(x,z)=>Math.hypot(x,z)>6)},
+ waterfall_grotto(s){s.ground(10,"grass",0.4);
+  for(let x=-10;x<=10;x++)for(let z=-10;z<=-4;z++){const h=Math.round(7+s.patch(x,z,3,2)*3-(z+4)*0.4);const y=s.top(x,z);
+   for(let k=1;k<=h;k++)s.set(x,y+k,z,s.r()<0.35?"mcobble":"stone");if(s.r()<0.5)s.set(x,y+h+1,z,"moss")}
+  s.pond(0,0,3.6,"water",3);const ytop=s.top(0,-4)+8;for(let y=s.top(0,-3);y<=ytop;y++)s.set(0,y,-3,"water");
+  for(let x=-9;x<=9;x++)if(s.r()<0.5&&x!=0){const yy=s.top(x,-3);for(let k=2;k<=2+Math.floor(s.r()*5);k++)if(!s.get(x,yy+k,-3))s.set(x,yy+k,-3,"vine")}
+  s.tree(-7,5,"jlog","jleaves",8);s.tree(7,6,"jlog","jleaves",9);s.scatter(22,"fern",9,(x,z)=>z>-3&&Math.hypot(x,z)>4)},
+ bamboo_grove(s){
+  const ang=Math.PI*2*s.r(),stretch=1.6;
+  const inside=(x,z)=>{const u=(x*Math.cos(ang)+z*Math.sin(ang))/stretch,v=-x*Math.sin(ang)+z*Math.cos(ang);
+    const t=Math.atan2(v,u),rr=Math.hypot(u,v);const edge=5.2+2.2*Math.sin(t*3+1.3)+1.4*Math.sin(t*5+0.4)+3*(s.patch(x,z,3.5,21)-0.5);
+    return rr<edge&&s.patch(x,z,2.2,33)>0.18};
+  s.ground(12,(x,z)=>inside(x,z)||inside(x+1,z)||inside(x,z+1)?"podzol":"grass",0.5);
+  for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){const y=s.top(x,z);
+    const stray=!inside(x,z)&&s.patch(x,z,1.6,47)>0.82;
+    if(!(inside(x,z)||stray)||s.r()>(stray?0.6:0.85))continue;const h=6+Math.floor(s.r()*9);for(let k=1;k<=h;k++)s.plantAt(x,y+k,z,"bamboo")}
+  for(let i=0;i<10;i++){const x=Math.round((s.r()*2-1)*11),z=Math.round((s.r()*2-1)*11);if(inside(x,z))continue;s.on(x,z,1,"jleaves");if(s.r()<0.5)s.on(x,z,2,"jleaves")}
+  s.scatter(16,"fern",11,(x,z)=>!inside(x,z))},
+ stepped_shrine(s){s.ground(10,"grass",0.3);const y0=s.top(0,0);
+  for(let lv=0;lv<3;lv++){const r=[5,3,1][lv];for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++)for(let k=1;k<=2;k++)s.set(x,y0+lv*2+k,z,s.r()<0.4?"mcobble":"cobble")}
+  for(let k=0;k<6;k++)for(let x=-1;x<=1;x++)s.set(x,y0+1+k,6-k,"cobble");
+  s.set(0,y0+7,0,"cbrick");s.set(0,y0+8,0,"chis");
+  for(let i=0;i<60;i++){const x=Math.round((s.r()*2-1)*6),z=Math.round((s.r()*2-1)*5);let y=y0+7;while(y>y0&&!s.get(x,y,z))y--;if(s.get(x,y,z)&&!s.get(x,y+1,z))s.set(x,y+1,z,"moss")}
+  for(let z=-5;z<=5;z++)if(s.r()<0.6)for(let k=1;k<=2;k++)s.set(-6,y0+k,z,"vine");
+  s.tree(-9,-8,"jlog","jleaves",9);s.tree(8,-9,"jlog","jleaves",8);s.tree(-9,8,"jlog","jleaves",9);s.scatter(18,"fern",10,(x,z)=>Math.max(Math.abs(x),Math.abs(z))>6)}
+};
+
+// ---------- the world map illustration ----------
+const mapEl=document.getElementById("map");
+function vnoise(x,y,seed){const h=(i,j)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(seed,2246822519);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+ const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,s=t=>t*t*(3-2*t);return (h(i,j)*(1-s(u))+h(i+1,j)*s(u))*(1-s(v))+(h(i,j+1)*(1-s(u))+h(i+1,j+1)*s(u))*s(v)}
+function fbm(x,y,seed){let a=0,f=1,w=0.5;for(let o=0;o<4;o++){a+=vnoise(x*f,y*f,seed+o)*w;f*=2;w*=0.5}return a/0.9375}
+let hiTheme=null;
+function drawMap(){
+ const W=mapEl.clientWidth,H=mapEl.clientHeight;if(!W||!H)return;const dpr=Math.min(2,window.devicePixelRatio||1);
+ let cv=mapEl.querySelector("canvas");if(!cv){cv=document.createElement("canvas");mapEl.appendChild(cv)}
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const g=cv.getContext("2d");const img=g.createImageData(cv.width,cv.height);
+ const KM=40, px=KM/cv.width, cell=4.5; // the map shows 40 km across; themes sit on a ~4.5 km jittered grid
+ const sites=[];const r=rng(42);for(let j=-1;j<=Math.ceil(KM*cv.height/cv.width/cell)+1;j++)for(let i=-1;i<=Math.ceil(KM/cell)+1;i++){
+  const roll=r();sites.push([(i+0.2+0.6*r())*cell,(j+0.2+0.6*r())*cell,roll<0.5?null:T[Math.floor(r()*3)]])}
+ const col=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+ for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
+  const kx=x*px,ky=y*px,land=fbm(kx/9,ky/9,7)+0.12*fbm(kx/2,ky/2,9);const k=(y*cv.width+x)*4;
+  let c;if(land<0.47){const d=Math.max(0,Math.min(1,(0.47-land)*6));c=[60-20*d,110-30*d,190-30*d]}
+  else{const hgt=Math.max(0,Math.min(1,(land-0.47)*3));c=[150-40*hgt,170-40*hgt,130-30*hgt];
+   const wx=kx+1.2*(fbm(kx/2,ky/2,3)-0.5),wy=ky+1.2*(fbm(kx/2,ky/2,5)-0.5);let best=1e9,second=1e9,bt=null;
+   for(const s of sites){const d=Math.hypot(wx-s[0],wy-s[1]);if(d<best){second=best;best=d;bt=s[2]}else if(d<second)second=d}
+   if(bt){const edge=Math.min(1,(second-best)/0.6),a=(hiTheme&&hiTheme!==bt.k?0.25:0.72)*edge,tc=col(bt.col);c=[c[0]*(1-a)+tc[0]*a,c[1]*(1-a)+tc[1]*a,c[2]*(1-a)+tc[2]*a]}
+   const shade=(fbm(kx/3+0.05,ky/3,7)-fbm(kx/3,ky/3+0.05,7))*90;c=[c[0]+shade,c[1]+shade,c[2]+shade]}
+  img.data[k]=c[0];img.data[k+1]=c[1];img.data[k+2]=c[2];img.data[k+3]=255}
+ g.putImageData(img,0,0);
+ const bar=5/px;g.fillStyle="rgba(0,0,0,.55)";g.fillRect(12*dpr,cv.height-30*dpr,bar+16*dpr,20*dpr);g.fillStyle="#fff";g.fillRect(20*dpr,cv.height-18*dpr,bar,3*dpr);
+ g.font=`${12*dpr}px "Alegreya Sans",sans-serif`;g.fillText("5 km",20*dpr,cv.height-22*dpr);
+}
+document.getElementById("legend").innerHTML=T.map(t=>`<span><i class="sw" style="background:${t.col}"></i>${t.n}</span>`).join("")+
+ `<span><i class="sw" style="background:#96aa82"></i>Ordinary Grand Atlas land</span><span><i class="sw" style="background:#3c6ebe"></i>Sea</span>`;
+new ResizeObserver(()=>{clearTimeout(drawMap.t);drawMap.t=setTimeout(drawMap,120)}).observe(mapEl);
+
+// ---------- three.js view ----------
+const fig=document.getElementById("fig"),load=document.getElementById("load");
+let renderer,scene3,camera,group,fireLight,theta=0.8,phi=0.95,dist=36,auto=true,lastT=0;
+function noiseTex(){const c=document.createElement("canvas");c.width=c.height=16;const g=c.getContext("2d");const r=rng(5);
+ for(let x=0;x<16;x++)for(let y=0;y<16;y++){const v=200+Math.floor(r()*55);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,1,1)}
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+function plantTex(kind,col){const c=document.createElement("canvas");c.width=c.height=16;const g=c.getContext("2d");
+ const px=(x,y,f)=>{g.fillStyle=f;g.fillRect(x,y,1,1)};
+ if(kind=="grass"||kind=="fern"||kind=="sapling"){for(let i=0;i<7;i++){const x=2+i*2,h=6+((i*37)%7);for(let y=15;y>15-h;y--)px(x+((y%3)?0:1),y,col)}}
+ else if(kind=="dead"){for(let y=15;y>5;y--)px(8,y,col);for(let i=0;i<5;i++){px(8-i,9-i,col);px(8+i,10-i,col)}}
+ else if(kind=="cane"){for(const x of [4,8,11])for(let y=0;y<16;y++)px(x,y,y%5==0?"#6e9a38":col)}
+ else if(kind=="bamboo"){for(let y=0;y<16;y++){px(7,y,y%6==0?"#4f7a22":col);px(8,y,y%6==0?"#4f7a22":col)}px(9,3,"#5f9a2f");px(10,2,"#5f9a2f");px(5,9,"#5f9a2f")}
+ else if(kind=="flame"){for(let y=15;y>2;y--){const w=Math.max(1,Math.round((15-y)*0.5*(y>8?1:(y-2)/6)));for(let x=8-w;x<=8+w;x++)px(x,y,y>11?"#ffd36b":col)}}
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t}
+let NOISE;
+function init(){
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;fig.appendChild(renderer.domElement);
+ scene3=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,1,0.1,400);
+ scene3.add(new THREE.HemisphereLight(0xdfefff,0x4a3a28,0.78));
+ const sun=new THREE.DirectionalLight(0xfff1d6,0.85);sun.position.set(20,32,14);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:90});scene3.add(sun);
+ fireLight=new THREE.PointLight(0xff9a3c,0,14,2);scene3.add(fireLight);NOISE=noiseTex();
+ new ResizeObserver(size).observe(fig);size();controls();
+}
+function size(){const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();draw()}
+function build(reg){
+ if(group){scene3.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map&&o.material.map!==NOISE)o.material.map.dispose()})}
+ group=new THREE.Group();
+ const s=new Scene(reg.k.split("").reduce((a,c)=>a*31+c.charCodeAt(0)|0,7));BUILD[reg.k](s);
+ const bySh={};s.b.forEach((t,key)=>{const sh=SHAPE[t]||"cube";(bySh[sh+"|"+t]=bySh[sh+"|"+t]||[]).push(key.split(",").map(Number))});
+ const geo={cube:new THREE.BoxGeometry(1,1,1),carpet:new THREE.BoxGeometry(1,0.12,1).translate(0,-0.44,0),
+  low:new THREE.BoxGeometry(1,0.9,1).translate(0,-0.05,0),vine:new THREE.BoxGeometry(0.08,1,1).translate(0.46,0,0)};
+ const m=new THREE.Matrix4(),col=new THREE.Color(),r=rng(11);
+ Object.entries(bySh).forEach(([k,list])=>{const [sh,t]=k.split("|");
+  const glassy=t=="water"||t=="ice"||t=="pice"||t=="bice";
+  const mat=new THREE.MeshLambertMaterial({map:NOISE,color:0xffffff,transparent:t=="water",opacity:t=="water"?0.82:1});
+  const mesh=new THREE.InstancedMesh(geo[sh],mat,list.length);
+  list.forEach((p,i)=>{m.makeTranslation(p[0],p[1],p[2]);mesh.setMatrixAt(i,m);col.set(C[t]||"#ff00ff");col.offsetHSL(0,0,(r()-0.5)*(glassy?0.03:0.06));mesh.setColorAt(i,col)});
+  mesh.castShadow=t!="water";mesh.receiveShadow=true;group.add(mesh)});
+ const byP={};s.p.forEach(p=>(byP[p[3]]=byP[p[3]]||[]).push(p));
+ if(s.fire){const [fx,fy,fz]=s.fire;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(1,0.4,1).translate(0,-0.3,0),new THREE.MeshLambertMaterial({color:0x4b3420}));base.position.set(fx,fy,fz);base.castShadow=true;group.add(base);
+  fireLight.position.set(fx,fy+1.2,fz);fireLight.intensity=0}else fireLight.intensity=0; // these fires are out
+ const plane=new THREE.PlaneGeometry(0.9,1).translate(0,0,0);
+ Object.entries(byP).forEach(([t,list])=>{
+  const mat=new THREE.MeshLambertMaterial({map:plantTex(t,PLANT[t][0]),alphaTest:0.5,side:THREE.DoubleSide});
+  const mesh=new THREE.InstancedMesh(plane,mat,list.length*2);const q=new THREE.Quaternion(),sc=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
+  list.forEach((p,i)=>{for(let j=0;j<2;j++){q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/4+j*Math.PI/2);v.set(p[0],p[1],p[2]);m.compose(v,q,sc);mesh.setMatrixAt(i*2+j,m)}});
+  mesh.castShadow=true;group.add(mesh)});
+ scene3.add(group);draw();
+}
+function draw(){if(!renderer)return;const y=Math.cos(phi)*dist,h=Math.sin(phi)*dist;camera.position.set(Math.cos(theta)*h,y,Math.sin(theta)*h);camera.lookAt(0,2,0);renderer.render(scene3,camera)}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(50,t-(lastT||t));lastT=t;
+ if(auto&&!matchMedia("(prefers-reduced-motion: reduce)").matches)theta+=dt*0.00018;draw()}
+function controls(){const el=renderer.domElement,pts=new Map();let pinch=0;
+ el.addEventListener("pointerdown",e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);auto=false});
+ el.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
+  if(pts.size==1){theta+=(e.clientX-p[0])*0.008;phi=Math.max(0.25,Math.min(1.45,phi-(e.clientY-p[1])*0.006))}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size==2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)dist=Math.max(12,Math.min(70,dist*pinch/d));pinch=d}});
+ const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0};el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+ el.addEventListener("wheel",e=>{e.preventDefault();dist=Math.max(12,Math.min(70,dist*(1+Math.sign(e.deltaY)*0.08)));auto=false},{passive:false})}
+document.getElementById("reset").addEventListener("click",()=>{theta=0.8;phi=0.95;dist=36;auto=true});
+
+// ---------- briefs, places and votes ----------
+const votes={};let db=null,theme=T[0],cur=null;
+const $=id=>document.getElementById(id);
+const VKEYS=T.map(t=>"theme_"+t.k).concat(R.map(r=>r.k));
+function voteBox(key){const v=votes[key]||{};return `<div class="vote" role="group" aria-label="Your verdict" data-key="${key}">`+
+ ["approve","change","reject"].map(s=>`<button type="button" data-v="${s}" aria-pressed="${v.status==s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")+`</div>
+ <label for="note_${key}">Notes for Claude</label><textarea id="note_${key}" data-key="${key}" placeholder="What to change, add or drop"></textarea>
+ <div class="row"><button class="save" type="button" data-save="${key}">Save note</button><span class="status" id="st_${key}">${v.at?"Saved "+new Date(v.at).toLocaleString():""}</span></div>`}
+function tabs(){$("tabs").innerHTML=T.map(t=>`<button class="chip tab" type="button" data-t="${t.k}" aria-current="${t.k==theme.k}"><span class="dot ${votes["theme_"+t.k]?.status||""}"></span>${t.n}</button>`).join("")}
+function chips(){$("chips").innerHTML=R.filter(r=>r.t==theme.k).map(r=>`<button class="chip" type="button" data-k="${r.k}" aria-current="${cur&&r.k==cur.k}"><span class="dot ${votes[r.k]?.status||""}"></span>${r.n}</button>`).join("")}
+function tally(){const n=VKEYS.filter(k=>votes[k]?.status).length,a=VKEYS.filter(k=>votes[k]?.status=="approve").length;$("tally").textContent=`${n} of ${VKEYS.length} decided · ${a} approved`}
+function fillNote(key){const ta=$("note_"+key);if(ta&&document.activeElement!==ta)ta.value=(votes[key]||{}).note||""}
+function showTheme(k){theme=T.find(t=>t.k==k)||T[0];document.documentElement.style.setProperty("--theme",theme.col);
+ const neuNames=theme.neu.map(n=>R.find(r=>r.k==n).n);
+ $("brief").innerHTML=`<h2>${theme.n}</h2><p class="line">${theme.l}</p><dl>
+  <dt>Climate</dt><dd>${theme.climate}</dd><dt>Biomes</dt><dd>${theme.biomes}</dd><dt>Landforms</dt><dd>${theme.landforms}</dd>
+  <dt>Size</dt><dd>3–6 km across; the edge blends into ordinary land over about 500 blocks</dd><dt>How much</dt><dd>About a sixth of the world each, so half the world is themed between the three</dd></dl>
+  <h4>Small places it favours (from the ten you approved)</h4><ul>${theme.fav.map(f=>`<li>${f}</li>`).join("")}</ul>
+  <h4>New places of its own</h4><ul>${neuNames.map(f=>`<li>${f}</li>`).join("")}</ul>
+  <h4>Your verdict on the ${theme.n} as a whole</h4>${voteBox("theme_"+theme.k)}`;
+ fillNote("theme_"+theme.k);hiTheme=theme.k;drawMap();tabs();
+ if(!cur||cur.t!=theme.k)showPlace(theme.neu[0]);else chips();tally();if(location.hash.slice(1)!=theme.k)history.replaceState(null,"","#"+theme.k)}
+function showPlace(k){cur=R.find(r=>r.k==k);$("place").innerHTML=`<h2>${cur.n}</h2>${cur.rev?`<p class="rev">${cur.rev}</p>`:""}<p class="line">${cur.l}</p><dl>
+  <dt>Where</dt><dd>${cur.where}</dd><dt>How often</dt><dd>${cur.often}</dd><dt>Size</dt><dd>${cur.size}</dd></dl>
+  <h4>What dresses it</h4><ul>${cur.d.map(([t,p])=>`<li>${t} <span class="place">· ${p}</span></li>`).join("")}</ul>
+  <h4>Variety</h4><ul>${cur.v.map(t=>`<li>${t}</li>`).join("")}</ul>${voteBox(cur.k)}`;
+ fillNote(cur.k);chips();tally();if(renderer)build(cur)}
+function refresh(){tabs();chips();tally();for(const k of VKEYS){const box=document.querySelector(`.vote[data-key="${k}"]`);if(box){box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String((votes[k]||{}).status==b.dataset.v)));fillNote(k);const st=$("st_"+k);if(st&&votes[k]?.at)st.textContent="Saved "+new Date(votes[k].at).toLocaleString()}}}
+async function save(key,patch){const v=Object.assign({},votes[key]||{},patch,{at:Date.now()});votes[key]=v;refresh();const st=$("st_"+key);if(st)st.textContent="Saving…";
+ try{const name=key.startsWith("theme_")?T.find(t=>"theme_"+t.k==key).n:R.find(r=>r.k==key).n;
+  if(db)await db.doc("votes/"+key).set({status:v.status||"",note:v.note||"",at:v.at,name});else localStorage.setItem("ga-theme-votes",JSON.stringify(votes));
+  if(st)st.textContent=db?"Saved for Claude":"Saved on this device only"}
+ catch(e){if(st)st.textContent="Could not save ("+(e&&e.code||"error")+"). Try again."}}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-t]");if(t){showTheme(t.dataset.t);return}
+ const c=e.target.closest(".chip[data-k]");if(c){showPlace(c.dataset.k);return}
+ const v=e.target.closest(".vote button");if(v){const key=v.parentElement.dataset.key;save(key,{status:v.dataset.v,note:($("note_"+key)||{}).value||""});return}
+ const sv=e.target.closest("[data-save]");if(sv){const key=sv.dataset.save;save(key,{note:($("note_"+key)||{}).value||""})}});
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(T.some(t=>t.k==k)&&k!=theme.k)showTheme(k)});
+
+try{init();load.remove();requestAnimationFrame(loop)}catch(e){load.textContent="3D preview unavailable in this viewer ("+e.message+")."}
+showTheme(T.some(t=>t.k==location.hash.slice(1))?location.hash.slice(1):T[0].k);
+(async()=>{
+ const timer=setTimeout(()=>{if(!db)$("tally").textContent="Votes can't be reached yet; you can still decide, they'll save once connected."},10000);
+ try{db=window.claude&&await window.claude.use("db")}catch(e){db=null}
+ if(!db){clearTimeout(timer);try{Object.assign(votes,JSON.parse(localStorage.getItem("ga-theme-votes")||"{}"))}catch(e){}
+  $("banner").hidden=false;$("banner").textContent="Votes can't be saved to this page here, so they stay on this device. Open the page in the Claude app to save them for Claude.";refresh();return}
+ db.collection("votes").onSnapshot(snap=>{clearTimeout(timer);snap.docs.forEach(d=>{const x=d.data();if(!x||!VKEYS.includes(d.id))return;
+   votes[d.id]={status:["approve","change","reject"].includes(x.status)?x.status:"",note:String(x.note||""),at:Number(x.at)||0}});refresh()},
+  err=>{clearTimeout(timer);$("tally").textContent="Votes couldn't load ("+err.code+"); try reopening the page."});
+})();
+}
+</script>
+</body>
+</html>

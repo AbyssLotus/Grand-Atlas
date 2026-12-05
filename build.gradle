@@ -171,3 +171,14 @@ tasks.register('checkCore', JavaExec) {
 }
 
 tasks.named('check') { dependsOn 'checkCore' }
+
+tasks.register('themeProbe', JavaExec) {
+    group = 'grandatlas'
+    description = 'The T1 themes in an ordinary world: coverage, biomes inside each, and a PNG (docs/THEMES.md).'
+    dependsOn 'classes'
+    classpath = sourceSets.main.output
+    mainClass = 'com.seaweed.grandatlas.core.preview.ThemeProbe'
+    workingDir = projectDir
+    maxHeapSize = '6g'
+    args = (project.findProperty('args') ?: '').toString().tokenize()
+}

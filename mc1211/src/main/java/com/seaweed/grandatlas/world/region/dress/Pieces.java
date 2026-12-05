@@ -53,6 +53,16 @@ public final class Pieces {
                 case "ruin" -> new Ruin(o);
                 case "boulders" -> new Boulders(o);
                 case "feature" -> new Feature(o);
+                // T1 theme places (docs/THEMES.md)
+                case "ice_spikes" -> new ThemePieces.IceSpikes(o);
+                case "pond" -> new ThemePieces.Pond(o);
+                case "igloo" -> new ThemePieces.Igloo(o);
+                case "palms" -> new ThemePieces.Palms(o);
+                case "sand_ruin" -> new ThemePieces.SandRuin(o);
+                case "awnings" -> new ThemePieces.Awnings(o);
+                case "grotto" -> new ThemePieces.Grotto(o);
+                case "bamboo" -> new ThemePieces.Bamboo(o);
+                case "shrine" -> new ThemePieces.Shrine(o);
                 default -> {
                     GrandAtlas.LOG.warn("Grand Atlas region {}: unknown dressing piece type '{}'", region, type);
                     yield null;
@@ -118,17 +128,19 @@ public final class Pieces {
 
     /** A campfire (usually out) in a ring of packed earth. */
     static final class FireRing implements Piece {
-        final double radius, lit;
+        final double radius, lit, offset;
         final String path;
 
         FireRing(JsonObject o) {
             radius = num(o, "radius", 3);
             lit = num(o, "lit_chance", 0.25);
+            offset = num(o, "offset", 0);
             path = str(o, "path", "minecraft:dirt_path");
         }
 
         public void place(DressCtx c, int index) {
-            int ax = (int) Math.floor(c.region.x()), az = (int) Math.floor(c.region.z());
+            int[] at = c.anchor(offset);
+            int ax = at[0], az = at[1];
             if (!c.inChunk(ax, az) || !c.dry(ax, az)) return;
             SplittableRandom r = c.rng(index);
             BlockState p = c.block(path);
@@ -150,7 +162,7 @@ public final class Pieces {
     /** Logs laid as seats round the centre, each lying along the circle. */
     static final class LogSeats implements Piece {
         final double[] count;
-        final double distance;
+        final double distance, offset;
         final int length;
         final String block;
 
@@ -158,11 +170,13 @@ public final class Pieces {
             count = range(o, "count", 3, 4);
             distance = num(o, "distance", 3);
             length = (int) num(o, "length", 3);
+            offset = num(o, "offset", 0);
             block = str(o, "block", "$log");
         }
 
         public void place(DressCtx c, int index) {
-            int ax = (int) Math.floor(c.region.x()), az = (int) Math.floor(c.region.z());
+            int[] at = c.anchor(offset);
+            int ax = at[0], az = at[1];
             if (!c.inChunk(ax, az)) return;
             SplittableRandom r = c.rng(index);
             int n = roll(r, count);

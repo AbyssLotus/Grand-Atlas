@@ -58,7 +58,7 @@ public record Dressing() implements AtlasFeature {
                 }
                 return List.copyOf(l);
             });
-            DressCtx c = new DressCtx(level, generator, r, palette(server, b, r), x0, z0);
+            DressCtx c = new DressCtx(level, generator, r, palette(server, b, r), x0, z0, b.core());
             for (int i = 0; i < pieces.size(); i++) {
                 try {
                     pieces.get(i).place(c, i);
@@ -84,6 +84,24 @@ public record Dressing() implements AtlasFeature {
      * True where trees and huge mushrooms should not grow: inside a region's clearing (its type's
      * {@code clear} share of the footprint). A piece's own trees are let through.
      */
+    /**
+     * True when a tree rooted at {@code pos} whose crown spreads {@code crown} blocks would reach into a
+     * clearing: the trunk and eight points round the crown's edge are tested.
+     */
+    public static boolean keepsClear(WorldGenLevel level, BlockPos pos, int crown) {
+        if (keepsClear(level, pos)) return true;
+        if (crown <= 0 || PLACING.get() != null || Regions.of(level.getLevel()) == null) return false;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if ((dx | dz) == 0) continue;
+                int d = dx != 0 && dz != 0 ? crown * 7 / 10 : crown;
+                if (keepsClear(level, p.set(pos.getX() + dx * d, 0, pos.getZ() + dz * d))) return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean keepsClear(WorldGenLevel level, BlockPos pos) {
         if (PLACING.get() != null) return false;
         Regions.Built b = Regions.of(level.getLevel());

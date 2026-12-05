@@ -5,12 +5,19 @@
 - **Regions:** the world is now dressed with small places to find, each fitted to its biome and built from
   vanilla blocks: old campsites (a fire ring with log seats), woodcutter's clearings, fallen
   giants, fairy circles, berry thickets, boulder scree, bone yards, overgrown ruins, beehive groves and
-  flower meadows. Trees keep out of their clearings.
+  flower meadows. Trees keep out of their clearings, crowns included, and so do rock formations.
 - On by default for new chunks; `[regions] enabled = false` in `config/grandatlas-common.toml` turns them
   off (worlds then generate exactly as in 1.1.0).
 - Datapacks and other mods can add their own region types (`data/<ns>/grandatlas/region/`), and query
   regions through `com.seaweed.grandatlas.api.GrandAtlasRegions` (docs/REGIONS.md).
 - `/grandatlas region here | list | map | locate <type>`.
+- **Themes:** large areas, 3 to 6 km across, where the whole land leans one way: the **Frostlands**
+  (snowfields, snowy taiga, ice spike fields, frozen ponds, igloos with a camp outside), the **Sand Sea**
+  (desert and badlands, oases with palms, half-buried sandstone ruins, caravan camps) and the **Emerald
+  Tropics** (jungle and bamboo, waterfall grottoes, irregular bamboo groves, overgrown stepped shrines).
+  Themes settle where the climate already leans their way and strengthen it, fading out at their edges;
+  about a quarter to a third of the land lies in one. Datapacks can add themes
+  (`data/<ns>/grandatlas/theme/`, docs/THEMES.md). `/grandatlas theme here | list | locate <theme>`.
 
 ## 1.1.0 — more rivers, faster world generation
 

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.stream.IntStream;
+import com.seaweed.grandatlas.core.theme.ThemeField;
 
 /**
  * Builds a dimension's region map (docs/REGIONS_PLAN.md, REG-1 to REG-5): the land sampled once on a
@@ -40,9 +41,13 @@ public final class RegionPlacer {
 
     /** A bounded floor's whole map, in one go. */
     public static RegionMap build(Floor floor, RegionsSpec spec, long seed, Probe probe) {
+        return build(floor, spec, seed, probe, null);
+    }
+
+    public static RegionMap build(Floor floor, RegionsSpec spec, long seed, Probe probe, ThemeField themes) {
         if (spec.isEmpty() || !floor.bounded()) return RegionMap.EMPTY;
         double r = floor.radius() * 1.06 + 16;
-        return new RegionPlacer.Run(floor, spec, seed, probe, floor.centerX() - r, floor.centerZ() - r, 2 * r,
+        return new RegionPlacer.Run(floor, spec, seed, probe, themes, floor.centerX() - r, floor.centerZ() - r, 2 * r,
                 Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 0, 0).run();
     }
 
@@ -52,10 +57,15 @@ public final class RegionPlacer {
      * their neighbours: the same area comes out the same whichever is built first.
      */
     public static RegionMap buildArea(Floor floor, RegionsSpec spec, long seed, Probe probe, int i, int j, int size, int margin) {
+        return buildArea(floor, spec, seed, probe, null, i, j, size, margin);
+    }
+
+    /** As above, with the world's themes weighting the fill (docs/THEMES.md). */
+    public static RegionMap buildArea(Floor floor, RegionsSpec spec, long seed, Probe probe, ThemeField themes, int i, int j, int size, int margin) {
         if (spec.isEmpty()) return RegionMap.EMPTY;
         double x0 = (double) i * size, z0 = (double) j * size;
         long areaSeed = com.seaweed.grandatlas.core.noise.GradientNoise.hash(seed, i, j);
-        return new RegionPlacer.Run(floor, spec, areaSeed, probe, x0, z0, size, x0 + margin, z0 + margin, x0 + size - margin, z0 + size - margin, i, j).run();
+        return new RegionPlacer.Run(floor, spec, areaSeed, probe, themes, x0, z0, size, x0 + margin, z0 + margin, x0 + size - margin, z0 + size - margin, i, j).run();
     }
 
     private static final class Run {
@@ -75,9 +85,13 @@ public final class RegionPlacer {
         /** Where footprints must stay (an endless world's area, less its margin); unbounded on a floor. */
         final double minX, minZ, maxX, maxZ;
         final int areaI, areaJ;
+        /** The world's themes (null for none), and the one holding this area's middle, with its pull there. */
+        final ThemeField themes;
+        ThemeField.Hit areaTheme;
 
-        Run(Floor floor, RegionsSpec spec, long seed, Probe probe, double boxX, double boxZ, double boxSize,
+        Run(Floor floor, RegionsSpec spec, long seed, Probe probe, ThemeField themes, double boxX, double boxZ, double boxSize,
             double minX, double minZ, double maxX, double maxZ, int areaI, int areaJ) {
+            this.themes = themes;
             this.floor = floor;
             this.spec = spec;
             this.probe = probe;
@@ -159,14 +173,22 @@ public final class RegionPlacer {
                     else if (r.closest()) notes.add("guaranteed region " + def.id() + " at " + (int) r.x() + " " + (int) r.z() + ": no spot fitted its land, used the closest fit");
                 }
             }
-            // Fill up to the density (REG-3).
+            // Fill up to the density (REG-3). Inside a theme (docs/THEMES.md) the fill is weighted for it, and
+            // denser by its region density.
             double land = (double) validCells.length * GRID * GRID, covered = 0;
             for (Region r : placed) if (r.depth() == 0) covered += Math.PI * r.a() * r.b();
+            if (themes != null && endless()) {
+                ThemeField.Hit h = themes.at((minX + maxX) / 2, (minZ + maxZ) / 2);
+                areaTheme = h != null && h.weight() >= 0.5 ? h : null;
+            }
+            double density = spec.density();
+            if (areaTheme != null) density *= 1 + (areaTheme.theme().def().regionDensity() - 1) * areaTheme.weight();
+            density = Math.min(0.9, density);
             double total = 0;
-            for (RegionsSpec.Weighted w : spec.fill()) if (spec.defs().containsKey(w.region())) total += Math.max(0, w.weight());
+            for (RegionsSpec.Weighted w : spec.fill()) if (spec.defs().containsKey(w.region())) total += weight(w);
             int misses = 0;
             // Stops once the density is reached, or after 30 misses in a row (each the best of 64 spots).
-            while (total > 0 && covered < spec.density() * land && misses < 30) {
+            while (total > 0 && covered < density * land && misses < 30) {
                 RegionDef def = pick(total);
                 Region r = def == null ? null : place(def, null, false, 64);
                 if (r == null) {
@@ -179,7 +201,7 @@ public final class RegionPlacer {
             for (RegionsSpec.Weighted w : spec.fill()) {
                 if (!spec.defs().containsKey(w.region())) notes.add("fill region " + w.region() + " is not a known region type: skipped");
             }
-            if (total > 0 && covered < spec.density() * land) {
+            if (total > 0 && covered < density * land && areaTheme == null) {
                 StringBuilder share = new StringBuilder();
                 for (RegionsSpec.Weighted w : spec.fill()) {
                     RegionDef d = spec.defs().get(w.region());
@@ -222,12 +244,28 @@ public final class RegionPlacer {
             return d == null ? 0 : d.maxSize();
         }
 
+        /** A fill entry's weight here: its own, times its type's weight for this area's theme. */
+        private double weight(RegionsSpec.Weighted w) {
+            RegionDef d = spec.defs().get(w.region());
+            if (d == null) return 0;
+            return Math.max(0, w.weight()) * d.themeWeight(areaTheme == null ? null : areaTheme.theme().def().id());
+        }
+
+        /** For a type that only appears in its themes: whether a spot lies well inside one of them. */
+        private boolean inItsTheme(RegionDef def, double x, double z) {
+            if (!def.themeOnly()) return true;
+            if (themes == null) return false;
+            ThemeField.Hit h = themes.at(x, z);
+            return h != null && h.weight() >= 0.3 && def.themes().getOrDefault(h.theme().def().id(), 0.0) > 0;
+        }
+
         private RegionDef pick(double total) {
             double t = rnd.nextDouble() * total;
             for (RegionsSpec.Weighted w : spec.fill()) {
                 if (!spec.defs().containsKey(w.region())) continue;
-                t -= Math.max(0, w.weight());
-                if (t <= 0) return spec.defs().get(w.region());
+                double wt = weight(w);
+                t -= wt;
+                if (wt > 0 && t <= 0) return spec.defs().get(w.region());
             }
             return null;
         }
@@ -263,6 +301,7 @@ public final class RegionPlacer {
                 }
                 Region cand = new Region(placed.size(), def, parent == null ? -1 : parent.index(), depth, x, z, a, b, angle, seed, false);
                 if (!clear(cand, parent)) continue;
+                if (parent == null && !inItsTheme(def, x, z)) continue;
                 double score = fit(cand);
                 if (score > bestScore) {
                     bestScore = score;

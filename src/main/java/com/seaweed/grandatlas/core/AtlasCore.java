@@ -134,7 +134,7 @@ public final class AtlasCore {
         this.floor = new Floor(spec, seed);
         this.noVolcanoes = spec.excludes("volcanic_chain");
         // No sea: continentalness kept past the coast band, so there's no coast model either.
-        world = spec.oceans() ? new WorldField(seed) : new WorldField(seed, COAST_BAND + 0.02);
+        world = new WorldField(seed, spec.oceans() ? Double.NaN : COAST_BAND + 0.02, spec.themes());
         ocean = new Ordinary.Ocean();
         Landform lowlands = new Ordinary.Lowlands(seed);
         DuneSea dunes = new DuneSea(seed);

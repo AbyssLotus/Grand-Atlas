@@ -8,6 +8,11 @@
     0.5
   ],
   "clear": 1.0,
+  "themes": {
+    "grandatlas:frostlands": 0.6,
+    "grandatlas:sand_sea": 0.1,
+    "grandatlas:emerald_tropics": 1.6
+  },
   "land": {
     "biomes": [
       "#minecraft:is_forest",

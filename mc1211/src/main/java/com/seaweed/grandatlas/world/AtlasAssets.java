@@ -106,6 +106,8 @@ public record AtlasAssets() implements AtlasFeature {
                     if (a == null) continue;
                     int turn = layer == Layer.FIN ? 0 : (int) ((h >>> 20) & 3); // fins lean one way: the wind's
                     if (!reaches(a, px, pz, x0, z0)) continue;
+                    // Anything anchored outside a clearing must not spread over it either: no rock, no crown.
+                    if (overClearing(level, a, px, pz)) continue;
                     if (wet(core, a, px, pz)) continue;
                     placed |= build(level, core, a, px, pz, turn, layer, x0, z0);
                     if (layer == Layer.GOD || layer == Layer.SILVER) placed |= garden(level, core, a, px, pz, x0, z0, h);
@@ -482,6 +484,18 @@ public record AtlasAssets() implements AtlasFeature {
             for (double f = 0.5; f <= 1.0; f += 0.5) {
                 ColumnSample c = core.column(px + (int) (Math.cos(ang) * r * f), pz + (int) (Math.sin(ang) * r * f));
                 if (!Double.isNaN(c.water()) || c.nearWater() || c.height() < AtlasCore.SEA_LEVEL + 1) return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when any of the asset's footprint (sampled every 4 blocks) lies in a region's clearing. */
+    private static boolean overClearing(WorldGenLevel level, Asset a, int px, int pz) {
+        int r = a.reach() + 1;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dz = -r; dz <= r; dz += 4) {
+            for (int dx = -r; dx <= r; dx += 4) {
+                if (com.seaweed.grandatlas.world.region.dress.Dressing.keepsClear(level, p.set(px + dx, 0, pz + dz))) return true;
             }
         }
         return false;

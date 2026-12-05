@@ -45,6 +45,13 @@ public final class WorldField {
     private final long warpX, warpZ, continents, belts, basins, undulation, temperature, humidity, abyss, seabed;
     /** A world with no sea (a Floorbound floor, core/FloorSpec): the least continentalness anywhere, else NaN. */
     private final double landMin;
+    /** The world's themes, or null for none (then every point is exactly as it always was). */
+    private final com.seaweed.grandatlas.core.theme.ThemeField themes;
+
+    /** The world's themes (docs/THEMES.md), or null if it has none. */
+    public com.seaweed.grandatlas.core.theme.ThemeField themes() {
+        return themes;
+    }
 
     public WorldField(long seed) {
         this(seed, Double.NaN);
@@ -52,7 +59,16 @@ public final class WorldField {
 
     /** {@code landMin}: no continentalness under this anywhere (NaN: the ordinary world, sea and all). */
     public WorldField(long seed, double landMin) {
+        this(seed, landMin, com.seaweed.grandatlas.core.theme.ThemeSpec.NONE);
+    }
+
+    /** As above, with the world's themes (docs/THEMES.md) drawing its climate their way. */
+    public WorldField(long seed, double landMin, com.seaweed.grandatlas.core.theme.ThemeSpec themeSpec) {
         this.landMin = landMin;
+        this.themes = themeSpec.isEmpty() ? null : new com.seaweed.grandatlas.core.theme.ThemeField(seed, themeSpec, (x, z) -> {
+            Point p = computeOwn(x, z);
+            return new double[] {p.continentalness(), p.temperature(), p.humidity()};
+        });
         warpX = GradientNoise.fork(seed, 1);
         warpZ = GradientNoise.fork(seed, 2);
         continents = GradientNoise.fork(seed, 3);
@@ -86,6 +102,16 @@ public final class WorldField {
     private final Memo[] memo = new Memo[1 << 15];
 
     private Point compute(double x, double z) {
+        Point p = computeOwn(x, z);
+        if (themes == null) return p;
+        double[] tw = {p.temperature(), p.humidity()};
+        themes.steer(x, z, tw);
+        if (tw[0] == p.temperature() && tw[1] == p.humidity()) return p;
+        return new Point(p.continentalness(), p.interior(), p.belt(), p.basin(), p.datum(), clamp(tw[0], -1, 1), clamp(tw[1], -1, 1), p.shadow());
+    }
+
+    /** The point as the world itself makes it, before any theme. */
+    private Point computeOwn(double x, double z) {
         double wx = warpedX(x, z), wz = warpedZ(x, z);
         // 4 octaves: the 5th (~500-block features) dug small sub-sea-level pockets just inland.
         double cont = oceanIslands(x, z, archipelago(x, z, continentalness(wx, wz, 4)));

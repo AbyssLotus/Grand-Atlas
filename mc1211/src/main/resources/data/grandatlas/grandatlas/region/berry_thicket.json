@@ -8,6 +8,11 @@
     1.0
   ],
   "clear": 1.0,
+  "themes": {
+    "grandatlas:frostlands": 1.0,
+    "grandatlas:sand_sea": 0.0,
+    "grandatlas:emerald_tropics": 0.2
+  },
   "land": {
     "biomes": [
       "#minecraft:is_taiga"

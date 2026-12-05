@@ -8,6 +8,7 @@ import com.seaweed.grandatlas.api.RegionSocket;
 import com.seaweed.grandatlas.core.preview.RegionPng;
 import com.seaweed.grandatlas.core.region.RegionMap;
 import com.seaweed.grandatlas.core.region.RegionWorld;
+import com.seaweed.grandatlas.core.theme.ThemeField;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * {@code /grandatlas region here | list | map | locate <type>} (docs/REGIONS.md): the region chain where you
  * stand, a summary of the regions round you (a floor's whole map), a top-down PNG in the world folder
  * ({@code grandatlas/regions_<dimension>.png}: a floor, or the 4x4 areas round you in an endless world),
- * and the nearest region of a type.
+ * and the nearest region of a type; and {@code /grandatlas theme here | list | locate <theme>} (docs/THEMES.md).
  */
 final class RegionCommands {
     private RegionCommands() {}
@@ -38,7 +39,86 @@ final class RegionCommands {
                         .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                         .then(Commands.literal("map").executes(ctx -> map(ctx.getSource())))
                         .then(Commands.literal("locate").then(Commands.argument("type", StringArgumentType.greedyString())
-                                .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"))))))));
+                                .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"))))))
+                .then(Commands.literal("theme").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("here").executes(ctx -> themeHere(ctx.getSource())))
+                        .then(Commands.literal("list").executes(ctx -> themeList(ctx.getSource())))
+                        .then(Commands.literal("locate").then(Commands.argument("theme", StringArgumentType.greedyString())
+                                .executes(ctx -> themeLocate(ctx.getSource(), StringArgumentType.getString(ctx, "theme"))))))));
+    }
+
+    // ---------- themes (docs/THEMES.md)
+
+    private static ThemeField themes(CommandSourceStack source) {
+        var core = com.seaweed.grandatlas.world.CoreHandle.coreOf(source.getLevel());
+        ThemeField t = core == null ? null : core.world().themes();
+        if (t == null) say(source, "No themes in " + source.getLevel().dimension().location() + " (they come with a \"themes\" list in its regions block, and [regions] enabled; existing worlds keep what they were made with).");
+        return t;
+    }
+
+    private static String describe(ThemeField.Theme t, double fromX, double fromZ) {
+        return String.format("%s centred %.0f %.0f, %.1f x %.1f km, %.0f blocks away", t.def().id(), t.x(), t.z(), 2 * t.a() / 1000, 2 * t.b() / 1000,
+                Math.hypot(t.x() - fromX, t.z() - fromZ));
+    }
+
+    private static int themeHere(CommandSourceStack source) {
+        ThemeField tf = themes(source);
+        if (tf == null) return 0;
+        BlockPos p = BlockPos.containing(source.getPosition());
+        ThemeField.Hit h = tf.at(p.getX(), p.getZ());
+        if (h == null) {
+            say(source, "Not in any theme at " + p.getX() + " " + p.getZ() + ".");
+            return 0;
+        }
+        say(source, String.format("In %s (pull %.0f%%): %s.", h.theme().def().id(), 100 * h.weight(), describe(h.theme(), p.getX(), p.getZ())));
+        return 1;
+    }
+
+    private static int themeList(CommandSourceStack source) {
+        ThemeField tf = themes(source);
+        if (tf == null) return 0;
+        BlockPos p = BlockPos.containing(source.getPosition());
+        double cell = tf.spec().cell();
+        int ci = (int) Math.floor(p.getX() / cell), cj = (int) Math.floor(p.getZ() / cell), n = 0;
+        say(source, "Themes within about " + (int) (3 * cell / 1000) + " km:");
+        for (int j = cj - 3; j <= cj + 3; j++) for (int i = ci - 3; i <= ci + 3; i++) {
+            ThemeField.Theme t = tf.cell(i, j);
+            if (t == null) continue;
+            say(source, "  " + describe(t, p.getX(), p.getZ()));
+            n++;
+        }
+        if (n == 0) say(source, "  none");
+        return n;
+    }
+
+    private static int themeLocate(CommandSourceStack source, String text) {
+        ThemeField tf = themes(source);
+        if (tf == null) return 0;
+        String id = text.trim();
+        BlockPos p = BlockPos.containing(source.getPosition());
+        double cell = tf.spec().cell();
+        int ci = (int) Math.floor(p.getX() / cell), cj = (int) Math.floor(p.getZ() / cell);
+        ThemeField.Theme best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int ring = 0; ring <= 12; ring++) {
+            for (int j = cj - ring; j <= cj + ring; j++) for (int i = ci - ring; i <= ci + ring; i++) {
+                if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != ring) continue;
+                ThemeField.Theme t = tf.cell(i, j);
+                if (t == null || !t.def().id().equals(id)) continue;
+                double d = Math.hypot(t.x() - p.getX(), t.z() - p.getZ());
+                if (d < bestD) {
+                    bestD = d;
+                    best = t;
+                }
+            }
+            if (best != null && bestD <= ring * cell) break;
+        }
+        if (best == null) {
+            say(source, "No " + id + " within " + (int) (12 * cell / 1000) + " km.");
+            return 0;
+        }
+        say(source, "Nearest " + describe(best, p.getX(), p.getZ()) + ".");
+        return 1;
     }
 
     private static void say(CommandSourceStack source, String line) {

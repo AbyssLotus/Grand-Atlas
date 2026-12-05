@@ -48,11 +48,47 @@ public final class SelfCheck {
         passages();
         megaCaverns();
         regions();
+        themes();
         if (failures > 0) {
             System.err.println(failures + " check(s) failed");
             System.exit(1);
         }
         System.out.println("All core checks passed");
+    }
+
+    /**
+     * Themes (docs/THEMES.md): laid out the same twice and in any order; outside every theme the world is
+     * exactly the unthemed one; inside, the climate moves toward the theme's.
+     */
+    private static void themes() {
+        long seed = 12345;
+        var spec = com.seaweed.grandatlas.core.theme.TestThemes.spec();
+        AtlasCore plain = new AtlasCore(seed), a = new AtlasCore(seed, FloorSpec.NONE.withThemes(spec)), b = new AtlasCore(seed, FloorSpec.NONE.withThemes(spec));
+        var ta = a.world().themes();
+        var tb = b.world().themes();
+        boolean same = true;
+        for (int j = 3; j >= -3; j--) for (int i = 3; i >= -3; i--) tb.cell(i, j); // b builds its squares in the opposite order
+        for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) same &= java.util.Objects.equals(ta.cell(i, j), tb.cell(i, j));
+        check(same, "themes: the same layout from two cores, built in opposite orders");
+        int outside = 0, outsideSame = 0, inside = 0, toward = 0;
+        for (int k = 0; k < 3000; k++) {
+            double x = -15000 + (k * 7919L) % 30000, z = -15000 + (k * 104729L) % 30000;
+            var h = ta.at(x, z);
+            double tp = plain.world().at(x, z).temperature(), tt = a.world().at(x, z).temperature();
+            if (h == null) {
+                outside++;
+                if (Double.compare(tp, tt) == 0 && Double.compare(plain.world().at(x, z).humidity(), a.world().at(x, z).humidity()) == 0) outsideSame++;
+            } else if (h.weight() > 0.9) {
+                inside++;
+                if (Math.abs(tt - h.theme().def().steerT()) <= Math.abs(tp - h.theme().def().steerT()) + 1e-9) toward++;
+            }
+        }
+        check(outside > 0 && outsideSame == outside, "themes: outside every theme the climate is the unthemed world's (" + outsideSame + " of " + outside + ")");
+        check(inside > 0 && toward == inside, "themes: inside, the temperature moves toward the theme's (" + toward + " of " + inside + ")");
+        AtlasCore none = new AtlasCore(seed, FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.ThemeSpec.NONE));
+        boolean noneSame = true;
+        for (int k = 0; k < 500; k++) noneSame &= none.column(k * 37 - 9000, k * 53 - 13000).height() == plain.column(k * 37 - 9000, k * 53 - 13000).height();
+        check(noneSame, "themes: an empty theme list gives the unthemed world");
     }
 
     private static void check(boolean ok, String what) {

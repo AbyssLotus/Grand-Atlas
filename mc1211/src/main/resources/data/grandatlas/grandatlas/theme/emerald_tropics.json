@@ -1,0 +1,27 @@
+{
+  "size": [
+    3000,
+    6000
+  ],
+  "aspect": [
+    0.55,
+    0.9
+  ],
+  "climate": {
+    "temperature": [
+      0.1,
+      1
+    ],
+    "humidity": [
+      -0.05,
+      1
+    ]
+  },
+  "steer": {
+    "temperature": 0.72,
+    "humidity": 0.62,
+    "strength": 0.85
+  },
+  "weight": 1,
+  "region_density": 1.4
+}

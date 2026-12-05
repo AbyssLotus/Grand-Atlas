@@ -103,7 +103,10 @@ same fingerprint run after run).
 
 `clear` keeps trees and huge mushrooms (vanilla, mods using `minecraft:tree`, and Grand Atlas's own
 tree templates) out to that many times the footprint: 1.8 keeps a ring clear round a campsite so the
-canopies round it don't close over the fire. A piece's own trees are let through.
+canopies round it don't close over the fire. A piece's own trees are let through. A tree rooted outside is
+kept out too when its crown would reach in (about 7 blocks for the big two-by-two trees and dark oaks, 5 for
+fancy and forked ones, 3 otherwise), and so is any of Grand Atlas's rock formations or tree templates whose
+footprint touches the clearing.
 
 Palette words resolve by the biome at the region's centre: `$log`, `$wood`, `$stripped_log`, `$planks`,
 `$slab`, `$fence`, `$leaves`, `$sapling` (oak, spruce in taiga and snowy land, acacia in savanna, jungle,

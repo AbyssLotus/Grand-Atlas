@@ -29,7 +29,26 @@ import java.util.Set;
  */
 public record FloorSpec(boolean salted, long salt, boolean bounded, double centerX, double centerZ, double radius,
                         double falloff, double rimY, double undersideDepth, double undersideWidth,
-                        List<Pad> pads, Set<String> exclude, boolean oceans) {
+                        List<Pad> pads, Set<String> exclude, boolean oceans,
+                        com.seaweed.grandatlas.core.theme.ThemeSpec themes) {
+
+    /** A spec without themes. */
+    public FloorSpec(boolean salted, long salt, boolean bounded, double centerX, double centerZ, double radius,
+                     double falloff, double rimY, double undersideDepth, double undersideWidth,
+                     List<Pad> pads, Set<String> exclude, boolean oceans) {
+        this(salted, salt, bounded, centerX, centerZ, radius, falloff, rimY, undersideDepth, undersideWidth, pads, exclude, oceans,
+                com.seaweed.grandatlas.core.theme.ThemeSpec.NONE);
+    }
+
+    /** This spec with the given themes (docs/THEMES.md). */
+    public FloorSpec withThemes(com.seaweed.grandatlas.core.theme.ThemeSpec t) {
+        return new FloorSpec(salted, salt, bounded, centerX, centerZ, radius, falloff, rimY, undersideDepth, undersideWidth, pads, exclude, oceans, t);
+    }
+
+    /** True for an ordinary world's shape (no salt, disc, pads or exclusions), themes or not. */
+    public boolean isOrdinary() {
+        return withThemes(com.seaweed.grandatlas.core.theme.ThemeSpec.NONE).equals(NONE);
+    }
 
     /**
      * A landmark pad: the ground within {@code radius} of (x, z) is level at {@code y}, and blends
@@ -49,6 +68,7 @@ public record FloorSpec(boolean salted, long salt, boolean bounded, double cente
     public FloorSpec {
         pads = List.copyOf(pads);
         exclude = Set.copyOf(exclude);
+        if (themes == null) themes = com.seaweed.grandatlas.core.theme.ThemeSpec.NONE;
     }
 
     /** True for an ordinary world: nothing here changes the terrain. */

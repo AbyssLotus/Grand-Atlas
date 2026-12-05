@@ -20,13 +20,30 @@ import java.util.function.IntPredicate;
  * @param sockets  named anchor points it exposes
  * @param reserve  true: it only reserves its space and exposes sockets (a socket-only region)
  * @param onPad    the floor pad it sits on, or -1 (it is then placed on that pad, which it may cover)
+ * @param themes   how much more (or less) often it fills land inside each theme (docs/THEMES.md), by theme id; 1 if not named
+ * @param themeOnly true: it only appears inside the themes it names
  */
 public record RegionDef(String id, double minSize, double maxSize, double minAspect, double maxAspect, Land land,
-                        Overlap overlap, List<Child> children, List<SocketDef> sockets, boolean reserve, int onPad) {
+                        Overlap overlap, List<Child> children, List<SocketDef> sockets, boolean reserve, int onPad,
+                        java.util.Map<String, Double> themes, boolean themeOnly) {
+
+    /** A type with no theme weights. */
+    public RegionDef(String id, double minSize, double maxSize, double minAspect, double maxAspect, Land land,
+                     Overlap overlap, List<Child> children, List<SocketDef> sockets, boolean reserve, int onPad) {
+        this(id, minSize, maxSize, minAspect, maxAspect, land, overlap, children, sockets, reserve, onPad, java.util.Map.of(), false);
+    }
+
+    /** Its fill weight's multiplier inside a theme ({@code null}: outside every theme). */
+    public double themeWeight(String theme) {
+        if (theme == null) return themeOnly ? 0 : 1;
+        Double m = themes.get(theme);
+        return m != null ? m : themeOnly ? 0 : 1;
+    }
 
     public RegionDef {
         children = List.copyOf(children);
         sockets = List.copyOf(sockets);
+        themes = java.util.Map.copyOf(themes);
         if (maxSize < minSize) maxSize = minSize;
         if (maxAspect < minAspect) maxAspect = minAspect;
     }

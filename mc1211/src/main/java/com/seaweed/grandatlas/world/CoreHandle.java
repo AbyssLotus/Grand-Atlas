@@ -92,11 +92,12 @@ public final class CoreHandle {
             FloorSpec s = spec;
             core = CORES.computeIfAbsent(key, k -> new AtlasCore(k.seed(), s));
             if (spec.isNone()) GrandAtlas.LOG.info("Grand Atlas core seed {}", seed);
+            else if (spec.isOrdinary()) GrandAtlas.LOG.info("Grand Atlas core seed {} (with {} themes)", seed, spec.themes().themes().size());
             else GrandAtlas.LOG.info("Grand Atlas core seed {} (floor: {})", seed, spec);
         }
         // The fallback for foreign callers stays the ordinary world's core once there is one, whatever
         // floors are wired after it.
-        if (spec.isNone() || last == null || !last.floor().spec().isNone()) last = core;
+        if (spec.isOrdinary() || last == null || !last.floor().spec().isOrdinary()) last = core;
         WIRED.set(core);
         return core;
     }

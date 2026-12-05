@@ -25,19 +25,31 @@ public final class RegionWorld {
     private final RegionsSpec spec;
     private final long seed;
     private final RegionPlacer.Probe probe;
+    private final com.seaweed.grandatlas.core.theme.ThemeField themes;
     private final RegionMap whole; // a bounded floor's map, built up front; null in an endless world
     private final ConcurrentHashMap<Long, CompletableFuture<RegionMap>> areas = new ConcurrentHashMap<>();
 
     public RegionWorld(Floor floor, RegionsSpec spec, long seed, RegionPlacer.Probe probe) {
+        this(floor, spec, seed, probe, null);
+    }
+
+    /** With the world's themes (docs/THEMES.md), which weight what fills each area; null for none. */
+    public RegionWorld(Floor floor, RegionsSpec spec, long seed, RegionPlacer.Probe probe, com.seaweed.grandatlas.core.theme.ThemeField themes) {
+        this.themes = themes;
         this.floor = floor;
         this.spec = spec;
         this.seed = seed;
         this.probe = probe;
-        this.whole = floor.bounded() ? RegionPlacer.build(floor, spec, seed, probe) : null;
+        this.whole = floor.bounded() ? RegionPlacer.build(floor, spec, seed, probe, themes) : null;
     }
 
     public boolean bounded() {
         return whole != null;
+    }
+
+    /** The world's themes, or null. */
+    public com.seaweed.grandatlas.core.theme.ThemeField themes() {
+        return themes;
     }
 
     public RegionsSpec spec() {
@@ -67,7 +79,7 @@ public final class RegionWorld {
             if (f == null) {
                 f = mine;
                 try {
-                    mine.complete(RegionPlacer.buildArea(floor, spec, seed, probe, i, j, AREA, MARGIN));
+                    mine.complete(RegionPlacer.buildArea(floor, spec, seed, probe, themes, i, j, AREA, MARGIN));
                 } catch (RuntimeException e) {
                     areas.remove(key, mine);
                     mine.completeExceptionally(e);

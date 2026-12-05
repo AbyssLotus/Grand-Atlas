@@ -100,6 +100,8 @@ neoForge {
             programArgument '--nogui'
             gameDirectory = project.file('run-bench')
             systemProperty 'grandatlas.genBench', 'true'
+            systemProperty 'grandatlas.benchX', (project.findProperty('benchX') ?: '256').toString() // chunk the square is centred on
+            systemProperty 'grandatlas.benchZ', (project.findProperty('benchZ') ?: '256').toString()
             jvmArgument '-XX:StartFlightRecording=filename=gen.jfr,settings=profile,dumponexit=true'
         }
         // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops

@@ -729,9 +729,25 @@ def main():
                 {"region": "grandatlas:overgrown_ruin", "weight": 1.3},
                 {"region": "grandatlas:beehive_grove", "weight": 2},
                 {"region": "grandatlas:flower_meadow", "weight": 4},
+                # T1 theme places (docs/THEMES.md; Grand Atlas Themes review, 2026-12-05): each only inside its theme.
+                {"region": "grandatlas:ice_spikes", "weight": 2.5},
+                {"region": "grandatlas:frozen_pond", "weight": 3},
+                {"region": "grandatlas:snow_hut", "weight": 2},
+                {"region": "grandatlas:oasis", "weight": 2},
+                {"region": "grandatlas:sunken_ruin", "weight": 2},
+                {"region": "grandatlas:caravan_camp", "weight": 2.5},
+                {"region": "grandatlas:waterfall_grotto", "weight": 2.5},
+                {"region": "grandatlas:bamboo_grove", "weight": 4},
+                {"region": "grandatlas:stepped_shrine", "weight": 1.5},
             ],
             "density": 0.01,
             "spacing": 48,
+            # T1 themes: large areas the world leans one way inside (keep in step with core/theme/TestThemes).
+            "themes": {
+                "list": ["grandatlas:frostlands", "grandatlas:sand_sea", "grandatlas:emerald_tropics"],
+                "cell": 5000,
+                "chance": 0.85,
+            },
         }
     if LEGACY:
         # 1.21.1: config overworld.enabled can leave it out, so another mod's overworld (Floorbound's
