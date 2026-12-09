@@ -58,3 +58,13 @@ reason = "Pandora Wilds' biomes can't generate in a Grand Atlas world. Remove it
 versionRange = "[0,)"
 ordering = "NONE"
 side = "BOTH"
+
+# The newer vanilla blocks and biomes (Pale Garden, Sulfur Caves, sulfur, shelves, copper lanterns
+# and chains, straw beds...) come from Vanilla Backport, under plain minecraft: ids. The structures
+# are built from them, so it is required. It brings its own library mod, Platform.
+[[dependencies.${mod_id}]]
+modId = "vanillabackport"
+type = "required"
+versionRange = "[1.2.2,)"
+ordering = "NONE"
+side = "BOTH"

@@ -31,7 +31,7 @@ import java.util.List;
  *       level runs and steep plunges, swellings, and sometimes a fork.</li>
  *   <li><b>Rifts</b> (M7c): cracks 100-400 deep along a winding line, 2-8 wide at their widest,
  *       their centre wandering side to side as they go down. Some open in dry ground; under water
- *       they stay sealed below the cover. One in twelve is a <b>great rift</b>: 25-60 across,
+ *       they stay sealed below the cover. One in four is a <b>great rift</b>: 25-60 across,
  *       250-450 deep, a kilometre or more long, crossed by natural stone bridges.</li>
  *   <li>Where the randomness comes from: docs/M7_UNDERGROUND_PLAN.md, "where vanilla's caves get
  *       their chaos".</li>
@@ -646,7 +646,9 @@ public final class Passages {
         long h = GradientNoise.hash(riftSeed, i, j);
         if (unit(h, 0) > 0.3) return publish(cc.rifts, key, list);
         SplittableRandomish rnd = new SplittableRandomish(h);
-        boolean great = rnd.next() < 1 / 12.0;
+        // One in four, not one in twelve (the user, 2026-12-09, on finding one: "Make them commoner"). Every
+        // great rift of before stays one, in the same place; about three times as many in all.
+        boolean great = rnd.next() < 0.25;
         double x = (i + 0.2 + 0.6 * rnd.next()) * RIFT_CELL, z = (j + 0.2 + 0.6 * rnd.next()) * RIFT_CELL;
         double len = great ? 900 + 400 * rnd.next() : 300 + 600 * rnd.next(); // within the 3x3 cells a chunk looks up
         double width = great ? 12 + 18 * rnd.next() : 1 + 3 * rnd.next();

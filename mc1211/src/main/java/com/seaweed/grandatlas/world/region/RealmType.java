@@ -21,7 +21,8 @@ import net.minecraft.resources.ResourceLocation;
  *   "steer": { "temperature": 0.9, "humidity": -0.9, "strength": 0.95 },
  *   "places": "", "region_density": 1, "terrain": "shape:ring",
  *   "parts": [
- *     { "id": "spire", "angle": 0, "dist": 0, "size": 0.1, "terrain": "shape:spire_knoll" },
+ *     { "id": "spire", "angle": 0, "dist": 0, "size": 0.1, "terrain": "shape:spire_knoll",
+ *       "landmark": { "id": "black_spire", "radius": 16, "siting": "heart", "hub": true } },
  *     { "id": "gate", "angle": 180, "dist": 0.92, "size": 0.1, "wander": 0.3, "terrain": "shape:pass" }
  *   ]
  * }
@@ -37,7 +38,7 @@ public record RealmType(boolean flagship, List<Double> size, double weight, bool
             ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(GrandAtlas.MOD_ID, "realm"));
 
     public record Part(String id, Optional<Double> angle, double dist, double size, double wander, int count, boolean required,
-                       ThemeType.Steer steer, String places, String terrain) {
+                       ThemeType.Steer steer, String places, String terrain, Optional<Landmark> landmark) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("id").forGetter(Part::id),
                 Codec.doubleRange(-360, 360).optionalFieldOf("angle").forGetter(Part::angle),
@@ -48,12 +49,36 @@ public record RealmType(boolean flagship, List<Double> size, double weight, bool
                 Codec.BOOL.optionalFieldOf("required", true).forGetter(Part::required),
                 ThemeType.Steer.CODEC.optionalFieldOf("steer", ThemeType.Steer.NONE).forGetter(Part::steer),
                 Codec.STRING.optionalFieldOf("places", "").forGetter(Part::places),
-                Codec.STRING.optionalFieldOf("terrain", "").forGetter(Part::terrain)
+                Codec.STRING.optionalFieldOf("terrain", "").forGetter(Part::terrain),
+                Landmark.CODEC.optionalFieldOf("landmark").forGetter(Part::landmark)
         ).apply(i, Part::new));
 
         RealmDef.Part def() {
             return new RealmDef.Part(id, angle.orElse(Double.NaN), dist, size, wander, count, required,
-                    steer.temperature().orElse(Double.NaN), steer.humidity().orElse(Double.NaN), steer.strength(), places, terrain);
+                    steer.temperature().orElse(Double.NaN), steer.humidity().orElse(Double.NaN), steer.strength(), places, terrain,
+                    landmark.map(Landmark::def).orElse(null));
+        }
+    }
+
+    /**
+     * A part's landmark site (T2 phase 3): {@code { "id": "temple", "radius": 26, "siting": "high" }}, with
+     * {@code "sight": false} to leave it out of the sightlines and {@code "hub": true} for the one the others
+     * look to. Sitings: heart, high, low, front (docs/THEMES.md).
+     */
+    public record Landmark(String id, double radius, String siting, boolean sight, boolean hub) {
+        public static final Codec<Landmark> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("id").forGetter(Landmark::id),
+                Codec.doubleRange(4, 160).optionalFieldOf("radius", 24.0).forGetter(Landmark::radius),
+                Codec.STRING.validate(v -> java.util.Set.of("heart", "high", "low", "front").contains(v)
+                                ? com.mojang.serialization.DataResult.success(v)
+                                : com.mojang.serialization.DataResult.error(() -> "unknown landmark siting " + v + " (heart, high, low, front)"))
+                        .optionalFieldOf("siting", "high").forGetter(Landmark::siting),
+                Codec.BOOL.optionalFieldOf("sight", true).forGetter(Landmark::sight),
+                Codec.BOOL.optionalFieldOf("hub", false).forGetter(Landmark::hub)
+        ).apply(i, Landmark::new));
+
+        RealmDef.Landmark def() {
+            return new RealmDef.Landmark(id, radius, siting, sight, hub);
         }
     }
 

@@ -103,7 +103,7 @@ public record AtlasAssets() implements AtlasFeature {
                         ColumnSample c = core.column(px, pz);
                         if (!clear(core, c, px, pz)) continue;
                         // A modded biome (BOP, BWG) brings its own trees: the pack's stand back there. Its rocks and god trees stay.
-                        if (chunkGenerator.getBiomeSource() instanceof AtlasBiomeSource s && s.modded().pick(c.biome(), px, pz) != null) continue;
+                        if (AtlasBiomeSource.unwrap(chunkGenerator.getBiomeSource()) instanceof AtlasBiomeSource s && s.modded().pick(c.biome(), px, pz) != null) continue;
                         a = choose(layer, core, c, px, pz, h);
                         if (a == null || !reaches(a, px, pz, x0, z0) || underRock(core, a, px, pz)) continue;
                     } else {
@@ -457,7 +457,10 @@ public record AtlasAssets() implements AtlasFeature {
         if (c.sculpt() != null) return false; // nothing in a cleft or over an undercut (core/Sculpt)
         if (c.shore() != null && (c.shore().stack() || c.shore().feature() != null
                 || c.height() < AtlasCore.SEA_LEVEL + 14 && c.shore().distance() < Math.max(c.shore().beachWidth(), 0) + 12)) return false;
-        return !core.setPieces().nearTree(x, z) && !core.setPieces().nearWell(x, z);
+        if (core.setPieces().nearTree(x, z) || core.setPieces().nearWell(x, z)) return false;
+        // Nothing big on a realm landmark's pad or in a view lane to it (T2 phase 3).
+        var sites = core.realmSites();
+        return sites == null || !sites.keepClear(x, z, 4, c.height());
     }
 
     private static Country country(BiomeKind b) {
@@ -594,7 +597,9 @@ public record AtlasAssets() implements AtlasFeature {
             }
             case SPIRE -> {
                 double d = district(5, x, z, 900);
-                if (d < 0.78 || sl > 2.2 || roll >= 0.25 + 0.9 * (d - 0.78)) return null;
+                // Fewer, sparser districts (the user, 2026-12-09: "why are there still so many"): districts on
+                // 8% of land, not 15%, and a spire in about 15% of their cells, not 36% (22% as many in all).
+                if (d < 0.88 || sl > 2.2 || roll >= 0.12 + 0.45 * (d - 0.88)) return null;
                 String colour = country == Country.RED ? "terracotta" : country == Country.DRY ? "red" : c.temperature() < -0.3 ? "white"
                         : district(15, x, z, 1500) > 0.5 ? "dark" : "stone";
                 return pick(g, "spire," + colour, h);

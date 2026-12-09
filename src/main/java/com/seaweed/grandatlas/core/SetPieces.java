@@ -1614,8 +1614,13 @@ public final class SetPieces {
         int ci = GradientNoise.floor(x / cell), cj = GradientNoise.floor(z / cell);
         double[] best = null;
         double bd = Double.MAX_VALUE;
-        for (int j = cj - 3; j <= cj + 3; j++) {
-            for (int i = ci - 3; i <= ci + 3; i++) {
+        // Ring by ring out to 8 cells (about 30 to 60 km): the rarest kinds (hanging mountains) were often missing
+        // from the old 7 x 7 search. Stops a ring after the first find, once no nearer one can lie farther out.
+        for (int ring = 0; ring <= 8; ring++) {
+            if (best != null && bd < (ring - 1) * cell) break;
+            for (int j = cj - ring; j <= cj + ring; j++)
+            for (int i = ci - ring; i <= ci + ring; i++) {
+                if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != ring) continue;
                 Site s = site(kind, i, j);
                 if (!s.present) continue;
                 double d = Math.hypot(s.x - x, s.z - z);

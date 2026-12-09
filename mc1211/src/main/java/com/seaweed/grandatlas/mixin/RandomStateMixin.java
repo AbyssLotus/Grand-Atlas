@@ -36,7 +36,11 @@ public abstract class RandomStateMixin implements com.seaweed.grandatlas.world.A
     }
 
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void grandatlas$endWiring(CallbackInfo ci) {
+    private void grandatlas$endWiring(net.minecraft.world.level.levelgen.NoiseGeneratorSettings settings,
+                                      net.minecraft.core.HolderGetter<net.minecraft.world.level.levelgen.synth.NormalNoise.NoiseParameters> noises,
+                                      long seed, CallbackInfo ci) {
         grandatlas$core = CoreHandle.endWiring();
+        // The Yappling villages level their land in the core, and their sites follow the world seed.
+        if (grandatlas$core != null && grandatlas$core.floor().spec().isOrdinary()) grandatlas$core.villages(seed);
     }
 }

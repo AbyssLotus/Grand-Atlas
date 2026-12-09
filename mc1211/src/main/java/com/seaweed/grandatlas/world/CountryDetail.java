@@ -58,6 +58,8 @@ public record CountryDetail() implements AtlasFeature {
         AtlasCore core = CoreHandle.coreOf(level.getLevel());
         if (core == null) return false;
         int x0 = origin.getX() & ~15, z0 = origin.getZ() & ~15;
+        // No boulders or logs in a Yappling village's streets (core/village/YapplingPlan).
+        if (com.seaweed.grandatlas.world.village.YapplingVillages.keepsClear(level, x0 + 8, z0 + 8, 8)) return false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean placed = false;
         // What the ground is made of on a lattice round the chunk (8 apart, 12 past each side), to

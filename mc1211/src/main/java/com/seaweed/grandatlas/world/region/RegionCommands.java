@@ -40,16 +40,23 @@ final class RegionCommands {
                         .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                         .then(Commands.literal("map").executes(ctx -> map(ctx.getSource())))
                         .then(Commands.literal("locate").then(Commands.argument("type", StringArgumentType.greedyString())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggestResource(
+                                        ctx.getSource().registryAccess().registryOrThrow(RegionType.REGISTRY).keySet(), b))
                                 .executes(ctx -> locate(ctx.getSource(), StringArgumentType.getString(ctx, "type"))))))
                 .then(Commands.literal("theme").requires(s -> s.hasPermission(2))
                         .then(Commands.literal("here").executes(ctx -> themeHere(ctx.getSource())))
                         .then(Commands.literal("list").executes(ctx -> themeList(ctx.getSource())))
                         .then(Commands.literal("locate").then(Commands.argument("theme", StringArgumentType.greedyString())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggestResource(
+                                        ctx.getSource().registryAccess().registryOrThrow(ThemeType.REGISTRY).keySet(), b))
                                 .executes(ctx -> themeLocate(ctx.getSource(), StringArgumentType.getString(ctx, "theme"))))))
                 .then(Commands.literal("realm").requires(s -> s.hasPermission(2))
                         .then(Commands.literal("here").executes(ctx -> realmHere(ctx.getSource())))
                         .then(Commands.literal("list").executes(ctx -> realmList(ctx.getSource())))
+                        .then(Commands.literal("sites").executes(ctx -> realmSites(ctx.getSource())))
                         .then(Commands.literal("locate").then(Commands.argument("realm", StringArgumentType.greedyString())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggestResource(
+                                        ctx.getSource().registryAccess().registryOrThrow(RealmType.REGISTRY).keySet(), b))
                                 .executes(ctx -> realmLocate(ctx.getSource(), StringArgumentType.getString(ctx, "realm"))))))));
     }
 
@@ -158,6 +165,32 @@ final class RegionCommands {
             say(source, String.format("  %s%s at %.0f ~ %.0f, %.0f across, %.0f blocks away%s", name,
                     part.def().terrain().isEmpty() ? "" : " (" + part.def().terrain() + ")", part.x(), part.z(), 2 * part.r(),
                     Math.hypot(part.x() - p.getX(), part.z() - p.getZ()), part.edge(p.getX(), p.getZ()) < 1 ? "  <- here" : ""));
+        }
+        return 1;
+    }
+
+    /** The landmark sites of the realm here or nearest, and its view lanes (T2 phase 3). */
+    private static int realmSites(CommandSourceStack source) {
+        var rf = realms(source);
+        if (rf == null) return 0;
+        var core = com.seaweed.grandatlas.world.CoreHandle.coreOf(source.getLevel());
+        BlockPos p = BlockPos.containing(source.getPosition());
+        var r = rf.near(p.getX(), p.getZ(), 4000);
+        if (r == null || core == null || core.realmSites() == null) {
+            say(source, "No realm within 4 km of " + p.getX() + " " + p.getZ() + ".");
+            return 0;
+        }
+        say(source, "Landmark sites in " + describe(r, p.getX(), p.getZ()) + " (left empty for now):");
+        String[] dirs = {"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"};
+        for (var s : core.realmSites().sites(r)) {
+            String face = dirs[Math.floorMod((int) Math.round(s.facing() / (Math.PI / 4)), 8)];
+            say(source, String.format("  %s (%s%s) at %d %d %d, pad %d across, facing %s, %.0f blocks away%s", s.landmark(), s.part(),
+                    s.copy() > 0 ? " " + (s.copy() + 1) : "", (int) Math.floor(s.x()), s.y(), (int) Math.floor(s.z()), (int) (2 * s.radius()), face,
+                    Math.hypot(s.x() - p.getX(), s.z() - p.getZ()), s.hub() ? "  (hub)" : ""));
+        }
+        for (var l : core.realmSites().lanes(r)) {
+            say(source, String.format("  view %s <-> %s: %s", l.a().landmark(), l.b().landmark(),
+                    !l.open() ? "blocked by a mountain, left whole" : l.shave() > 0 ? String.format("open, hills shaved up to %.0f", l.shave()) : "open"));
         }
         return 1;
     }
@@ -286,7 +319,8 @@ final class RegionCommands {
     private static int locate(CommandSourceStack source, String typeText) {
         ServerLevel level = source.getLevel();
         if (built(source, level) == null) return 0;
-        ResourceLocation type = ResourceLocation.tryParse(typeText.trim());
+        String typeId = typeText.trim();
+        ResourceLocation type = ResourceLocation.tryParse(typeId.contains(":") ? typeId : GrandAtlas.MOD_ID + ":" + typeId);
         if (type == null) {
             say(source, "Not a region type id: " + typeText);
             return 0;

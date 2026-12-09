@@ -152,7 +152,7 @@ Distant Horizons generates terrain far past your view, with this mod's generator
 
 ## Changes in 0.11.0 (M7e, third round: more set pieces)
 
-Use a new world for these. Find them with `/grandatlas locate aurora_vault`, `aurora_well`, `worldroot` or `hanging_mountains`.
+Use a new world for these. Find them with `/grandatlas locate aurora_vault`, `aurora_well` or `worldroot` (the Hanging Mountains were retired on 2026-11-09).
 
 - **The Aurora Vault:** a domed chamber 300-480 across with a lake hanging from its roof, surface facing down, held by a lip of rock.
   - The lake's bed is aurora crystal in waving ribbons (green most, with cyan, blue, violet and rose); crystal spires and shards hang into the water.
@@ -249,7 +249,7 @@ Use a new world for these (old chunks keep their old underground).
 - **Rifts:** cracks 100-400 deep winding a few hundred metres.
   - **Shape:** the centre wanders as they go down, so walls lean and overhang.
   - **Openings:** a third open to the sky in dry ground; under water they stay sealed.
-  - **Great rifts:** one in twelve is 25-60 across, 250-450 deep and over a kilometre long, with natural stone bridges. `/grandatlas locate rift` or `great_rift`; there's one near `/tp @s -4173 120 -1974`.
+  - **Great rifts:** one rift in four is 25-60 across, 250-450 deep and over a kilometre long, with natural stone bridges. `/grandatlas locate rift` or `great_rift`; there's one near `/tp @s -4173 120 -1974`.
 - Both were approved in the 3D cave survey.
 - **What fills them:** caverns come out as open air, with only small water and lava pools from vanilla's aquifers. Proper underground lakes, rivers and seas are M7d.
 - **Speed:** mega-caverns are 0.3% of generation time, the passage network with rifts 1.8%.

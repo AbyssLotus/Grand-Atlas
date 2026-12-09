@@ -159,6 +159,13 @@ public final class MacroField {
             "sundered_land", new String[] {"sky_pillar", "spire_crown"},
             "spire_crown", new String[] {"sky_pillar", "horn"},
             "shattered_plateau", new String[] {"sky_pillar"});
+    /** Every kind that can stand on a host as its guest, for /grandatlas locate composite_<kind>. */
+    public static java.util.Set<String> guestKinds() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (String[] g : GUESTS.values()) out.addAll(java.util.List.of(g));
+        return out;
+    }
+
     /** Chance a host that can take a guest has one. */
     private static final double GUEST_CHANCE = 0.35;
 

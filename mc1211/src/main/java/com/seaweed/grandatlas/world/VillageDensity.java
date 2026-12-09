@@ -35,7 +35,7 @@ public final class VillageDensity {
     static void apply(ServerAboutToStartEvent event) {
         var registries = event.getServer().registryAccess();
         LevelStem overworld = registries.registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
-        if (overworld == null || !(overworld.generator().getBiomeSource() instanceof AtlasBiomeSource)) return;
+        if (overworld == null || AtlasBiomeSource.unwrap(overworld.generator().getBiomeSource()) == null) return;
         if (ModList.get().isLoaded("integrated_villages")) {
             GrandAtlas.LOG.info("Grand Atlas: Integrated Villages is installed, so vanilla villages keep the game's own spacing");
             return;

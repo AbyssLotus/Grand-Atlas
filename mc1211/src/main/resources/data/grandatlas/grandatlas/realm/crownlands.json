@@ -18,7 +18,13 @@
       "angle": 0,
       "dist": 0.08,
       "size": 0.09,
-      "terrain": "shape:crown_hill"
+      "terrain": "shape:crown_hill",
+      "landmark": {
+        "id": "castle",
+        "radius": 56,
+        "siting": "heart",
+        "hub": true
+      }
     },
     {
       "id": "plateau",
@@ -30,7 +36,12 @@
         "humidity": 0.1,
         "strength": 0.5
       },
-      "terrain": "macro:great_plateau"
+      "terrain": "macro:great_plateau",
+      "landmark": {
+        "id": "temple",
+        "radius": 26,
+        "siting": "high"
+      }
     },
     {
       "id": "forest",
@@ -41,6 +52,12 @@
         "temperature": 0.15,
         "humidity": 0.5,
         "strength": 0.8
+      },
+      "landmark": {
+        "id": "blade",
+        "radius": 18,
+        "siting": "low",
+        "sight": false
       }
     },
     {
@@ -54,7 +71,12 @@
         "humidity": -0.85,
         "strength": 0.95
       },
-      "terrain": "landform:volcanic_wastes"
+      "terrain": "landform:volcanic_wastes",
+      "landmark": {
+        "id": "forge_hall",
+        "radius": 28,
+        "siting": "front"
+      }
     },
     {
       "id": "snow",
@@ -67,7 +89,12 @@
         "strength": 0.95
       },
       "places": "grandatlas:frostlands",
-      "terrain": "landform:megarange"
+      "terrain": "landform:megarange",
+      "landmark": {
+        "id": "watch_hall",
+        "radius": 22,
+        "siting": "high"
+      }
     },
     {
       "id": "desert",
@@ -81,7 +108,12 @@
         "strength": 0.95
       },
       "places": "grandatlas:sand_sea",
-      "terrain": "landform:dune_sea"
+      "terrain": "landform:dune_sea",
+      "landmark": {
+        "id": "oasis_town",
+        "radius": 56,
+        "siting": "low"
+      }
     },
     {
       "id": "water",
@@ -94,7 +126,13 @@
         "humidity": 0.5,
         "strength": 0.7
       },
-      "terrain": "landform:misty_peaks"
+      "terrain": "landform:misty_peaks",
+      "landmark": {
+        "id": "falls_village",
+        "radius": 36,
+        "siting": "low",
+        "sight": false
+      }
     },
     {
       "id": "valley",
@@ -107,7 +145,13 @@
         "humidity": 0.2,
         "strength": 0.5
       },
-      "terrain": "shape:hidden_valley"
+      "terrain": "shape:hidden_valley",
+      "landmark": {
+        "id": "lantern_village",
+        "radius": 36,
+        "siting": "low",
+        "sight": false
+      }
     },
     {
       "id": "peaks",
@@ -115,7 +159,12 @@
       "dist": 0.45,
       "size": 0.12,
       "wander": 1,
-      "terrain": "shape:twin_peaks"
+      "terrain": "shape:twin_peaks",
+      "landmark": {
+        "id": "ruined_bridge",
+        "radius": 20,
+        "siting": "front"
+      }
     },
     {
       "id": "lake",

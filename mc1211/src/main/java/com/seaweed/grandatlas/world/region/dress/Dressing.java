@@ -50,6 +50,8 @@ public record Dressing() implements AtlasFeature {
             if (r.x() + reach < x0 || r.x() - reach > x0 + 16 || r.z() + reach < z0 || r.z() - reach > z0 + 16) continue;
             RegionType type = b.types().get(r.def().id());
             if (type == null || type.dressing().isEmpty()) continue;
+            // none in or against a Yappling village
+            if (com.seaweed.grandatlas.world.village.YapplingVillages.keepsClear(level, (int) r.x(), (int) r.z(), (int) r.reach() + 8)) continue;
             List<Pieces.Piece> pieces = PIECES.computeIfAbsent(type, t -> {
                 List<Pieces.Piece> l = new ArrayList<>();
                 for (var e : t.dressing()) {
@@ -90,6 +92,8 @@ public record Dressing() implements AtlasFeature {
      */
     public static boolean keepsClear(WorldGenLevel level, BlockPos pos, int crown) {
         if (keepsClear(level, pos)) return true;
+        // a tree's crown reaching over a Yappling village's walls
+        if (crown > 0 && PLACING.get() == null && com.seaweed.grandatlas.world.village.YapplingVillages.keepsClear(level, pos.getX(), pos.getZ(), crown)) return true;
         if (crown <= 0 || PLACING.get() != null || Regions.of(level.getLevel()) == null) return false;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dz = -1; dz <= 1; dz++) {
@@ -104,6 +108,8 @@ public record Dressing() implements AtlasFeature {
 
     public static boolean keepsClear(WorldGenLevel level, BlockPos pos) {
         if (PLACING.get() != null) return false;
+        // Inside a Yappling village's walls (and a block past them): its streets stay clear.
+        if (com.seaweed.grandatlas.world.village.YapplingVillages.keepsClear(level, pos.getX(), pos.getZ(), 1)) return true;
         Regions.Built b = Regions.of(level.getLevel());
         if (b == null) return false;
         double x = pos.getX() + 0.5, z = pos.getZ() + 0.5;

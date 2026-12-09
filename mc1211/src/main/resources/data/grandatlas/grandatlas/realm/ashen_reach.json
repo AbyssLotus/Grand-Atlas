@@ -17,7 +17,13 @@
       "angle": 0,
       "dist": 0,
       "size": 0.1,
-      "terrain": "shape:spire_knoll"
+      "terrain": "shape:spire_knoll",
+      "landmark": {
+        "id": "black_spire",
+        "radius": 16,
+        "siting": "heart",
+        "hub": true
+      }
     },
     {
       "id": "fire",
@@ -25,7 +31,12 @@
       "dist": 0.45,
       "size": 0.22,
       "wander": 1,
-      "terrain": "landform:volcanic_wastes"
+      "terrain": "landform:volcanic_wastes",
+      "landmark": {
+        "id": "forge_cave",
+        "radius": 18,
+        "siting": "front"
+      }
     },
     {
       "id": "gate",
@@ -33,7 +44,12 @@
       "dist": 0.92,
       "size": 0.1,
       "wander": 0.3,
-      "terrain": "shape:pass"
+      "terrain": "shape:pass",
+      "landmark": {
+        "id": "gate_fortress",
+        "radius": 32,
+        "siting": "heart"
+      }
     },
     {
       "id": "marsh",
@@ -46,7 +62,13 @@
         "humidity": 0.6,
         "strength": 0.7
       },
-      "terrain": "shape:marsh"
+      "terrain": "shape:marsh",
+      "landmark": {
+        "id": "sunken_stones",
+        "radius": 24,
+        "siting": "low",
+        "sight": false
+      }
     }
   ]
 }

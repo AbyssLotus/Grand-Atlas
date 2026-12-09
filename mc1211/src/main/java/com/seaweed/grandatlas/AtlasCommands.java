@@ -55,10 +55,10 @@ public final class AtlasCommands {
                                                     core.landforms().stream().map(Landform::id),
                                                     core.macros().kinds().stream().map(Macro::id),
                                                     java.util.stream.Stream.of("composite"),
-                                                    core.macros().kinds().stream().map(m -> "composite_" + m.id()),
+                                                    com.seaweed.grandatlas.core.macro.MacroField.guestKinds().stream().map(k -> "composite_" + k),
                                                     java.util.Arrays.stream(MesoKind.values()).map(MesoKind::id),
                                                     com.seaweed.grandatlas.core.world.WorldField.ISLAND_SEAS.stream(),
-                                                    java.util.stream.Stream.of("karst", "swallet", "worm_bore", "mega_cavern", "underground_sea", "rift", "great_rift", "the_hollow", "great_geode", "titans_grave", "aurora_vault", "aurora_well", "worldroot", "titan_skull", "sky_isles"),
+                                                    java.util.stream.Stream.of("karst", "swallet", "worm_bore", "mega_cavern", "underground_sea", "rift", "great_rift", "the_hollow", "great_geode", "titans_grave", "aurora_vault", "aurora_well", "worldroot", "titan_skull", "sky_isles", "plateau_edge", "plateau_waterfall"),
                                                     com.seaweed.grandatlas.world.AtlasAssets.LOCATABLE.stream(),
                                                     com.seaweed.grandatlas.debug.CaveLocate.IDS.stream().sorted()).flatMap(s -> s), builder);
                                 })
@@ -180,6 +180,28 @@ public final class AtlasCommands {
             located(source, String.format("Nearest %s: %d %d (%d blocks; %s)", id.equals("karst") ? "karst system" : "swallet", (int) tx, (int) tz, distance, extra));
             return distance;
         }
+        if (id.equals("plateau_edge")) {
+            com.seaweed.grandatlas.core.PlateauFinder.Edge e = com.seaweed.grandatlas.core.PlateauFinder.edge(core, pos.getX(), pos.getZ());
+            if (e == null) {
+                source.sendFailure(Component.literal("No Great Plateau within ~100 km."));
+                return 0;
+            }
+            int distance = (int) Math.hypot(e.x() - pos.getX(), e.z() - pos.getZ());
+            located(source, String.format("Nearest plateau edge: %d %d %d (%d blocks), the cliff top, its foot about %d blocks below; the plateau's centre %d %d",
+                    e.x(), e.y(), e.z(), distance, e.y() - e.foot(), (int) e.site().x(), (int) e.site().z()));
+            return distance;
+        }
+        if (id.equals("plateau_waterfall")) {
+            com.seaweed.grandatlas.core.PlateauFinder.Fall f = com.seaweed.grandatlas.core.PlateauFinder.waterfall(core, pos.getX(), pos.getZ(), 6);
+            if (f == null) {
+                source.sendFailure(Component.literal("No waterfall off a Great Plateau found on the nearest six plateaus."));
+                return 0;
+            }
+            int distance = (int) Math.hypot(f.x() - pos.getX(), f.z() - pos.getZ());
+            located(source, String.format("Nearest plateau waterfall: %d %d %d (%d blocks), the water at the brink, falling about %d blocks; the plateau's centre %d %d",
+                    f.x(), f.y(), f.z(), distance, f.drop(), (int) f.site().x(), (int) f.site().z()));
+            return distance;
+        }
         if (id.equals("sky_isles")) {
             com.seaweed.grandatlas.core.SkyIsles.Isle isle = core.skyIsles().nearest(pos.getX(), pos.getZ());
             if (isle == null) {
@@ -211,19 +233,22 @@ public final class AtlasCommands {
             located(source, String.format("Nearest aurora well: %d %d %d (%d blocks)", (int) w[0], (int) w[1], (int) w[2], distance));
             return distance;
         }
+        if (id.equals("hanging_mountains")) {
+            source.sendFailure(Component.literal("The Hanging Mountains were retired (2026-11-09); none are placed."));
+            return 0;
+        }
         if (id.equals("the_hollow") || id.equals("great_geode") || id.equals("titans_grave") || id.equals("aurora_vault")
-                || id.equals("worldroot") || id.equals("hanging_mountains")) {
+                || id.equals("worldroot")) {
             int kind = switch (id) {
                 case "the_hollow" -> com.seaweed.grandatlas.core.SetPieces.HOLLOW;
                 case "great_geode" -> com.seaweed.grandatlas.core.SetPieces.GEODE;
                 case "aurora_vault" -> com.seaweed.grandatlas.core.SetPieces.VAULT;
                 case "worldroot" -> com.seaweed.grandatlas.core.SetPieces.ROOT;
-                case "hanging_mountains" -> com.seaweed.grandatlas.core.SetPieces.PEAKS;
                 default -> com.seaweed.grandatlas.core.SetPieces.TITAN;
             };
             double[] m = core.setPieces().nearest(kind, pos.getX(), pos.getZ());
             if (m == null) {
-                source.sendFailure(Component.literal("None nearby."));
+                source.sendFailure(Component.literal("No " + id.replace('_', ' ') + " within ~30 km."));
                 return 0;
             }
             int distance = (int) Math.hypot(m[0] - pos.getX(), m[2] - pos.getZ());
@@ -260,8 +285,10 @@ public final class AtlasCommands {
                 return 0;
             }
             int distance = (int) Math.hypot(r[0] - pos.getX(), r[1] - pos.getZ());
-            located(source, String.format("Nearest %s: middle at %d %d, top y %d (%d blocks)",
-                    r[3] > 0 ? "great rift" : "rift", (int) r[0], (int) r[1], (int) r[2], distance));
+            int ground = core.column((int) r[0], (int) r[1]).surfaceY();
+            located(source, String.format("Nearest %s: middle at %d %d %d (%d blocks)%s",
+                    r[3] > 0 ? "great rift" : "rift", (int) r[0], (int) Math.min(r[2], ground) , (int) r[1], distance,
+                    r[2] < ground - 20 ? ", buried there (its top at y " + (int) r[2] + "; it may open to the sky further along)" : ", open to the sky"));
             return distance;
         }
         if (id.equals("worm_bore")) {

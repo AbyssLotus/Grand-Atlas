@@ -16,7 +16,8 @@
     "AquiferMixin",
     "RandomSpreadPlacementAccessor",
     "TreeClearingMixin",
-    "HugeMushroomClearingMixin"
+    "HugeMushroomClearingMixin",
+    "BambooClearingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

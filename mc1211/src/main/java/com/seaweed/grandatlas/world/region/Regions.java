@@ -112,7 +112,8 @@ public final class Regions {
     private static @Nullable Built build(ServerLevel level, @Nullable FloorRegions using) {
         AtlasCore core = CoreHandle.coreOf(level);
         BiomeSource source = level.getChunkSource().getGenerator().getBiomeSource();
-        if (core == null || !(source instanceof AtlasBiomeSource atlas)) return null;
+        AtlasBiomeSource atlas = AtlasBiomeSource.unwrap(source);
+        if (core == null || atlas == null) return null;
         FloorConfig floorConfig = Floors.of(level);
         FloorRegions fr = using;
         if (fr == null && floorConfig != null) fr = floorConfig.regions().orElse(null);

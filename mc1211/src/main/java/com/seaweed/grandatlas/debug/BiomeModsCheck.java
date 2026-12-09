@@ -36,7 +36,8 @@ public final class BiomeModsCheck {
         long t0 = System.currentTimeMillis();
         ServerLevel level = server.overworld();
         StringBuilder out = new StringBuilder("Biome mods check (M8)\n\n");
-        if (!(level.getChunkSource().getGenerator().getBiomeSource() instanceof AtlasBiomeSource source)) {
+        AtlasBiomeSource source = AtlasBiomeSource.unwrap(level.getChunkSource().getGenerator().getBiomeSource());
+        if (source == null) {
             out.append("The overworld isn't Grand Atlas's.\n");
             write(server, out);
             return;

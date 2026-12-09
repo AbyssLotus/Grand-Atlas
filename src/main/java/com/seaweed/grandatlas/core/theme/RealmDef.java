@@ -51,9 +51,10 @@ public record RealmDef(String id, boolean flagship, double minSize, double maxSi
      * @param strength how far it draws them at its heart
      * @param places   a T1 theme id whose small places it gets (igloos in the snow), or ""
      * @param terrain  what shapes its ground (docs/THEMES.md), or "" for nothing
+     * @param landmark the landmark sited on it (T2 phase 3), or null for none
      */
     public record Part(String id, double angle, double dist, double size, double wander, int count, boolean required,
-                       double steerT, double steerW, double strength, String places, String terrain) {
+                       double steerT, double steerW, double strength, String places, String terrain, Landmark landmark) {
         public Part {
             wander = Math.max(0, Math.min(1, wander));
             count = Math.max(1, count);
@@ -62,8 +63,36 @@ public record RealmDef(String id, boolean flagship, double minSize, double maxSi
             terrain = terrain == null ? "" : terrain;
         }
 
+        public Part(String id, double angle, double dist, double size, double wander, int count, boolean required,
+                    double steerT, double steerW, double strength, String places, String terrain) {
+            this(id, angle, dist, size, wander, count, required, steerT, steerW, strength, places, terrain, null);
+        }
+
+        public Part withLandmark(Landmark l) {
+            return new Part(id, angle, dist, size, wander, count, required, steerT, steerW, strength, places, terrain, l);
+        }
+
         public boolean fixed() {
             return wander <= 0 && count == 1 && !Double.isNaN(angle);
+        }
+    }
+
+    /**
+     * Where a part's landmark stands (docs/THEMES.md, T2 phase 3): the site is chosen from the ground, a pad
+     * levelled for it, and (with {@code sight}) a view lane kept open to the realm's hub landmark.
+     *
+     * @param id     what will stand there (castle, temple, forge...), for the builds that come later
+     * @param radius the pad's radius, blocks
+     * @param siting how the spot is chosen: {@code heart} (the part's centre), {@code high} (its proudest high
+     *               ground), {@code low} (calm, flat ground near its middle), {@code front} (flat ground on the
+     *               side facing the hub)
+     * @param sight  joins the realm's sightlines (a hub sees it and it sees the hub)
+     * @param hub    the landmark the others look to (one per realm; with none, the one nearest the centre)
+     */
+    public record Landmark(String id, double radius, String siting, boolean sight, boolean hub) {
+        public Landmark {
+            radius = Math.max(4, Math.min(160, radius));
+            siting = siting == null || siting.isEmpty() ? "high" : siting;
         }
     }
 

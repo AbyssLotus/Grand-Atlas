@@ -33,3 +33,9 @@ run-sweep/
 
 # Claude Code local state
 .claude/
+
+# Yappling village check runs (mc1211 villageCheck)
+run-village/
+
+# Command check runs (mc1211 commandCheck): a world and its report
+run-commands/

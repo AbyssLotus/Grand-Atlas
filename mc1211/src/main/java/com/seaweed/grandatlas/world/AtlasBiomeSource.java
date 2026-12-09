@@ -35,6 +35,65 @@ import net.minecraft.world.level.biome.Climate;
  * ({@code mixin/ChunkMapMixin}); the theme's biome list is applied here ({@link FloorBiomes}).
  */
 public final class AtlasBiomeSource extends BiomeSource {
+
+    /**
+     * Grand Atlas's biome source behind {@code source}, or null: the source itself, or the one another mod has
+     * wrapped (Lithostitched's {@code lithostitched:injector}, in packs that inject biomes, keeps ours as its
+     * delegate). Checking the generator's source by type alone missed every wrapped world: in the Shark pack
+     * themes, realms, regions and the biome-mod blend were all silently off (2026-12-09).
+     */
+    public static @org.jetbrains.annotations.Nullable AtlasBiomeSource unwrap(@org.jetbrains.annotations.Nullable BiomeSource source) {
+        for (int depth = 0; source != null && depth < 6; depth++) {
+            if (source instanceof AtlasBiomeSource a) return a;
+            source = delegateOf(source);
+        }
+        return null;
+    }
+
+    private static final java.util.Map<Class<?>, java.util.Optional<java.util.function.Function<BiomeSource, BiomeSource>>> DELEGATES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The source a wrapping biome source hands on to: a no-argument method named like a delegate, else a field holding one. */
+    private static @org.jetbrains.annotations.Nullable BiomeSource delegateOf(BiomeSource source) {
+        var getter = DELEGATES.computeIfAbsent(source.getClass(), c -> {
+            for (String name : new String[] {"rootDelegate", "directDelegate", "delegate", "getDelegate", "parent", "wrapped"}) {
+                try {
+                    java.lang.reflect.Method m = c.getMethod(name);
+                    if (BiomeSource.class.isAssignableFrom(m.getReturnType()) && m.getParameterCount() == 0) {
+                        m.setAccessible(true);
+                        return java.util.Optional.of(s -> {
+                            try {
+                                return (BiomeSource) m.invoke(s);
+                            } catch (ReflectiveOperationException | RuntimeException e) {
+                                return null;
+                            }
+                        });
+                    }
+                } catch (NoSuchMethodException | RuntimeException ignored) {
+                    // try the next name
+                }
+            }
+            for (Class<?> k = c; k != null && k != BiomeSource.class; k = k.getSuperclass()) {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !BiomeSource.class.isAssignableFrom(f.getType())) continue;
+                    try {
+                        f.setAccessible(true);
+                    } catch (RuntimeException e) {
+                        continue;
+                    }
+                    return java.util.Optional.of(s -> {
+                        try {
+                            return (BiomeSource) f.get(s);
+                        } catch (ReflectiveOperationException | RuntimeException e) {
+                            return null;
+                        }
+                    });
+                }
+            }
+            return java.util.Optional.empty();
+        });
+        return getter.map(g -> g.apply(source)).orElse(null);
+    }
     /** Every kind's default biome: the table when a dimension gives none. */
     private static final Map<String, ResourceLocation> DEFAULT_TABLE;
 

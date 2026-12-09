@@ -102,6 +102,19 @@ public abstract class StructureMixin {
         java.util.Optional<Structure.GenerationStub> stub = cir.getReturnValue();
         if (stub == null || stub.isEmpty()) return;
         Structure self = (Structure) (Object) this;
+        // Other surface structures (vanilla villages, outposts, camps) keep clear of a Yappling village's walls.
+        if (!(self instanceof com.seaweed.grandatlas.world.village.YapplingVillage)
+                && self.step() == net.minecraft.world.level.levelgen.GenerationStep.Decoration.SURFACE_STRUCTURES) {
+            AtlasCore vc = CoreHandle.coreFrom(context.randomState());
+            if (vc != null && vc.villagesOn()) {
+                net.minecraft.core.BlockPos q = stub.get().position();
+                com.seaweed.grandatlas.core.village.YapplingPlan.Plan v = com.seaweed.grandatlas.core.village.YapplingPlan.near(vc, vc.villageSeed(), q.getX(), q.getZ(), 64);
+                if (v != null && v.inside(q.getX(), q.getZ(), 64)) {
+                    cir.setReturnValue(java.util.Optional.empty());
+                    return;
+                }
+            }
+        }
         if (!com.seaweed.grandatlas.world.StructureGround.judged(self, context.registryAccess())) return;
         AtlasCore core = CoreHandle.coreFrom(context.randomState());
         if (core == null) return;

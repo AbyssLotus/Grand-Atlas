@@ -133,7 +133,7 @@ and a compass.
 
 | Minecraft | Loader | Notes |
 |---|---|---|
-| **1.21.1** | NeoForge 21.1.197 or newer | The main version. Install **[Vanilla Backport](https://modrinth.com/mod/vanillabackport)** (optional) for the newer blocks and biomes Grand Atlas uses (Pale Garden, Sulfur Caves, leaf litter, dry grass and more); without it those are swapped for 1.21.1 stand-ins. |
+| **1.21.1** | NeoForge 21.1.197 or newer | The main version. Requires **[Vanilla Backport](https://modrinth.com/mod/vanillabackport)** 1.2.2 or newer (and its library, Platform) for the newer blocks and biomes Grand Atlas uses (Pale Garden, Sulfur Caves, sulfur, copper lanterns, leaf litter, dry grass and more). |
 | **26.3** | NeoForge | MaYBE :) |
 
 
@@ -163,7 +163,7 @@ As with any terrain mod, back up your worlds before updating to a new version.
 - **Not compatible with Pandora Wilds** as a separate mod: its biomes can't generate in a Grand Atlas
   world. It's planned to join Grand Atlas itself (see Roadmap).
 - **Shader packs (Iris):** Grand Atlas's river water renders as water and the aurora shows through it.
-- **Vanilla Backport** (optional): when installed, Grand Atlas uses its newer blocks and biomes.
+- **Vanilla Backport** (required): Grand Atlas's biomes and structures use its newer blocks; the game won't start without it.
 - **Structure mods work:** villages, dungeons and other mods' structures generate in Grand Atlas's
   terrain, and may break into its caves and set pieces. Surface structures skip steep slopes, rivers
   and cliff faces, so they stand on ground that suits them.

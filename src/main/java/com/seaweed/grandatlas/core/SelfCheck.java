@@ -19,7 +19,8 @@ import java.util.Random;
 
 /**
  * Framework-free checks on the core (the offline Gradle cache had no JUnit). Run with
- * {@code gradlew checkCore}; it is also wired into {@code gradlew check}. Exits non-zero if
+ * {@code gradlew :mc1211:checkCore} (not part of a jar build: run it before a commit or a release, and after
+ * terrain changes). Exits non-zero if
  * anything fails.
  *
  * <p>Checks that roam the whole world (bounds, land fraction, macro edges, cross-seed
@@ -30,31 +31,67 @@ import java.util.Random;
 public final class SelfCheck {
     private SelfCheck() {}
 
-    private static int failures = 0;
+    private static final java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
+    /** Each section's lines, printed together when it ends (the sections run side by side). */
+    private static final ThreadLocal<StringBuilder> OUT = ThreadLocal.withInitial(StringBuilder::new);
 
-    public static void main(String[] args) {
-        determinism();
-        cacheMatchesDirect();
-        bounds();
-        noSeams();
-        landFraction();
-        neighbours();
-        coverage();
-        macroPlacement();
-        macroEdges();
-        rivers();
-        riverContainment();
-        mesoSites();
-        passages();
-        megaCaverns();
-        regions();
-        themes();
-        realms();
-        if (failures > 0) {
-            System.err.println(failures + " check(s) failed");
+    private record Section(String name, Runnable run) {}
+
+    /**
+     * Every section on its own thread: run one after another they took about 10 minutes, the realm and
+     * river sections 2-3 each (2026-12-09). Each section builds its own cores and reads no other's state,
+     * and a core is safe on many threads (the game drives it from C2ME's). Names given on the command
+     * line run only those sections.
+     */
+    public static void main(String[] args) throws Exception {
+        List<Section> all = List.of(
+                new Section("determinism", SelfCheck::determinism), new Section("cacheMatchesDirect", SelfCheck::cacheMatchesDirect),
+                new Section("bounds", SelfCheck::bounds), new Section("noSeams", SelfCheck::noSeams),
+                new Section("landFraction", SelfCheck::landFraction), new Section("neighbours", SelfCheck::neighbours),
+                new Section("coverage", SelfCheck::coverage), new Section("macroPlacement", SelfCheck::macroPlacement),
+                new Section("macroEdges", SelfCheck::macroEdges), new Section("rivers", SelfCheck::rivers),
+                new Section("riverContainment", SelfCheck::riverContainment), new Section("mesoSites", SelfCheck::mesoSites),
+                new Section("passages", SelfCheck::passages), new Section("megaCaverns", SelfCheck::megaCaverns),
+                new Section("regions", SelfCheck::regions), new Section("themes", SelfCheck::themes),
+                new Section("realms", SelfCheck::realms), new Section("realmSites", SelfCheck::realmSites));
+        java.util.Set<String> only = new HashSet<>(List.of(args));
+        List<Section> run = all.stream().filter(s -> only.isEmpty() || only.contains(s.name())).toList();
+        long t0 = System.nanoTime();
+        int threads = Math.max(1, Math.min(run.size(), Runtime.getRuntime().availableProcessors()));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        List<java.util.concurrent.Future<String>> done = new ArrayList<>();
+        // Slowest first, so the long ones start at once.
+        List<String> slow = List.of("realmSites", "realms", "riverContainment", "rivers", "mesoSites", "regions", "passages", "noSeams");
+        List<Section> order = new ArrayList<>(run);
+        order.sort(java.util.Comparator.comparingInt(s -> slow.contains(s.name()) ? slow.indexOf(s.name()) : slow.size()));
+        java.util.Map<String, java.util.concurrent.Future<String>> byName = new HashMap<>();
+        for (Section s : order) {
+            byName.put(s.name(), pool.submit(() -> {
+                StringBuilder sb = OUT.get();
+                sb.setLength(0);
+                long t = System.nanoTime();
+                try {
+                    s.run().run();
+                } catch (Throwable e) {
+                    sb.append("  FAIL  ").append(s.name()).append(" threw ").append(e).append('\n');
+                    failures.incrementAndGet();
+                }
+                return String.format("== %s (%.0f s)%n", s.name(), (System.nanoTime() - t) / 1e9) + sb;
+            }));
+        }
+        for (Section s : run) done.add(byName.get(s.name()));
+        for (var f : done) System.out.print(f.get()); // in the usual order, each as it is ready
+        pool.shutdown();
+        System.out.printf("took %.0f s on %d threads%n", (System.nanoTime() - t0) / 1e9, threads);
+        if (failures.get() > 0) {
+            System.err.println(failures.get() + " check(s) failed");
             System.exit(1);
         }
         System.out.println("All core checks passed");
+    }
+
+    private static void println(String line) {
+        OUT.get().append(line).append('\n');
     }
 
     /**
@@ -97,6 +134,59 @@ public final class SelfCheck {
      * part, clear of each other; realms never touch; the plateau keeps its place south of the castle; the
      * flagship share is in the asked-for range; outside realms the world is the themes-only one.
      */
+    /**
+     * Realm landmark sites and sightlines (docs/THEMES.md, T2 phase 3): every landmark part gets a site, the same
+     * from a second core; pads come out level on the finished ground (a river through one excepted); and every
+     * lane left open sees clear over the finished ground.
+     */
+    private static void realmSites() {
+        long seed = 12345;
+        var spec = FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.TestRealms.withThemes());
+        AtlasCore a = new AtlasCore(seed, spec), b = new AtlasCore(seed, spec);
+        var ra = a.world().themes().realms();
+        int span = 3, expected = 0, sites = 0, dry = 0, level = 0, lanes = 0, open = 0, clear = 0;
+        boolean same = true;
+        java.util.Set<Long> seen = new HashSet<>();
+        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) {
+            var r = ra.cell(i, j);
+            if (r == null || !seen.add(r.id())) continue;
+            for (var p : r.parts()) if (p.def().landmark() != null) expected++;
+            var ss = a.realmSites().sites(r);
+            same &= ss.equals(b.realmSites().sites(b.world().themes().realms().cell(i, j)));
+            for (var st : ss) {
+                sites++;
+                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                boolean wet = false;
+                for (int q = 0; q < 16; q++) for (double f : new double[] {0.45, 0.9}) {
+                    ColumnSample c = a.column((int) Math.floor(st.x() + Math.cos(q * Math.PI / 8) * st.radius() * f), (int) Math.floor(st.z() + Math.sin(q * Math.PI / 8) * st.radius() * f));
+                    lo = Math.min(lo, c.surfaceY());
+                    hi = Math.max(hi, c.surfaceY());
+                    wet |= !Double.isNaN(c.water()) && c.water() > c.height();
+                }
+                if (wet) continue;
+                dry++;
+                if (hi - lo <= 3) level++;
+            }
+            for (var l : a.realmSites().lanes(r)) {
+                lanes++;
+                if (!l.open()) continue;
+                open++;
+                double len = Math.hypot(l.b().x() - l.a().x(), l.b().z() - l.a().z());
+                boolean ok = true;
+                for (int k = 1; k < len / 8; k++) {
+                    double t = k * 8 / len, d = t * len;
+                    if (d < l.a().radius() + 24 || len - d < l.b().radius() + 24) continue;
+                    int g = a.column((int) Math.floor(l.a().x() + (l.b().x() - l.a().x()) * t), (int) Math.floor(l.a().z() + (l.b().z() - l.a().z()) * t)).surfaceY();
+                    if (g > l.ay() + (l.by() - l.ay()) * t) ok = false;
+                }
+                if (ok) clear++;
+            }
+        }
+        check(same && sites >= expected * 0.9, "realm sites: " + sites + " of " + expected + " landmarks sited, the same from a second core " + same);
+        check(level >= dry * 0.85, "realm sites: pads level (3 blocks) on the finished ground: " + level + " of " + dry + " dry pads");
+        check(open >= lanes * 0.65 && clear == open, "realm sites: " + open + " of " + lanes + " view lanes open, " + clear + " of them clear over the finished ground");
+    }
+
     private static void realms() {
         long seed = 12345;
         var withRealms = com.seaweed.grandatlas.core.theme.TestRealms.withThemes();
@@ -180,7 +270,7 @@ public final class SelfCheck {
                 if (!ok && t.startsWith("landform:")) ok = r.parts().stream().anyMatch(q -> q != p
                         && q.def().terrain().equals("landform:" + c.landform().id()) && a.mosaic().cellOf(q.x(), q.z()) == a.mosaic().cellOf(p.x(), p.z()));
                 if (ok) right++;
-                else System.out.println("        " + r.def().id() + " " + p.def().id() + ": " + c.landform().id() + " / " + (c.macro() == null ? "-" : c.macro().id()));
+                else println("        " + r.def().id() + " " + p.def().id() + ": " + c.landform().id() + " / " + (c.macro() == null ? "-" : c.macro().id()));
             }
         }
         check(shaped > 0 && right == shaped - wet && wet * 10 <= shaped, "realms: every part's landform or macro stands at its heart ("
@@ -194,8 +284,8 @@ public final class SelfCheck {
     }
 
     private static void check(boolean ok, String what) {
-        System.out.println((ok ? "  ok    " : "  FAIL  ") + what);
-        if (!ok) failures++;
+        println((ok ? "  ok    " : "  FAIL  ") + what);
+        if (!ok) failures.incrementAndGet();
     }
 
     /**
@@ -690,8 +780,14 @@ public final class SelfCheck {
         AtlasCore core = new AtlasCore(11), again = new AtlasCore(11);
         long open = 0, all = 0, wetOpen = 0, mouths = 0;
         boolean same = true;
-        for (int z = -3000; z < 3000; z += 23) {
-            for (int x = -3000; x < 3000; x += 23) {
+        // Nine columns in each chunk on a 96-block grid. One column every 23 blocks put nearly every column in a
+        // chunk of its own, and the passages build a chunk's pieces once (Passages.chunk): 68,000 chunk builds,
+        // 11 minutes of the build's check (2026-12-09). This samples half as many columns in 3,900 chunks.
+        for (int cz = -3000; cz < 3000; cz += 96)
+        for (int cx = -3000; cx < 3000; cx += 96)
+        for (int k = 0; k < 9; k++) {
+            int x = (cx & ~15) + 2 + 6 * (k % 3), z = (cz & ~15) + 2 + 6 * (k / 3);
+            {
                 ColumnSample c = core.column(x, z);
                 for (int y = -450; y < Math.min(0, c.height() - 12); y += 3) {
                     all++;

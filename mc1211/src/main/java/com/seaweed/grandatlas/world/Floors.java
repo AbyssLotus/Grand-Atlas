@@ -41,7 +41,8 @@ public final class Floors {
      */
     public static @Nullable FloorSpec prepare(ServerLevel level, ChunkGenerator generator) {
         ResourceKey<Level> dimension = level.dimension();
-        if (!(generator.getBiomeSource() instanceof AtlasBiomeSource source)) {
+        AtlasBiomeSource source = AtlasBiomeSource.unwrap(generator.getBiomeSource());
+        if (source == null) {
             IN_EFFECT.remove(dimension);
             return null;
         }

@@ -50,6 +50,16 @@ final class RealmTerrain implements ProvinceMosaic.Director, MacroField.Director
     private final java.util.function.ToDoubleBiFunction<Double, Double> bare;
     private final Map<Long, Double> levels = new ConcurrentHashMap<>();
     private final ThreadLocal<boolean[]> measuring = ThreadLocal.withInitial(() -> new boolean[1]);
+    private RealmSites landmarks;
+
+    /** The landmark sites and sightlines (phase 3), laid over the shapes once set. */
+    void sites(RealmSites s) {
+        landmarks = s;
+    }
+
+    RealmSites sites() {
+        return landmarks;
+    }
 
     RealmTerrain(RealmField realms, WorldField world, List<Landform> landforms, List<Macro> macros,
                  java.util.function.ToDoubleBiFunction<Double, Double> bare) {
@@ -185,6 +195,7 @@ final class RealmTerrain implements ProvinceMosaic.Director, MacroField.Director
             if (d > 1.6) continue;
             h = partShape(r, p, t.substring(SHAPE.length()), d, x, z, h, datum);
         }
+        if (landmarks != null) h = landmarks.apply(r, x, z, h); // landmark pads and view lanes (phase 3)
         return lerp(land, height, h);
     }
 

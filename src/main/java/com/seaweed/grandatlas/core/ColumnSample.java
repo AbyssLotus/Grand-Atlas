@@ -84,6 +84,19 @@ public record ColumnSample(
         Shore shore,
         Sculpt sculpt) {
 
+    /**
+     * This column under a Yappling village's levelled ground (core/village/YapplingPlan#level): the new
+     * height and interpolated surface, roughness and rock eased off; with {@code clear} what would break
+     * the level up (a meso site, micro feature, plateau wall, sculpt) is dropped, with {@code dry} its water.
+     * No cave mouths open in it.
+     */
+    public ColumnSample levelled(double height, double uncut, double roughness, double rock, boolean clear, boolean dry) {
+        return new ColumnSample(height, datum, relief, continentalness, temperature, humidity, mountain, erosion, weirdness,
+                roughness, macro, macroZone, macroInside, landform, zone, transition, provinceX, provinceZ, biome, rock,
+                rockInside, rockSize, dry ? Double.NaN : water, true, dry ? 0 : flowX, dry ? 0 : flowZ, !dry && spill, uncut, clear ? null : site, clear ? null : micro,
+                clear ? null : wall, shore, clear ? null : sculpt);
+    }
+
     public int surfaceY() {
         return (int) Math.floor(height);
     }

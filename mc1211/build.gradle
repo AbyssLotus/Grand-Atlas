@@ -119,9 +119,29 @@ neoForge {
             systemProperty 'grandatlas.sweepAssets', (project.findProperty('sweepAssets') ?: '12000').toString()
             jvmArgument '-Xmx6G'
         }
+        // The nearest Yappling village to -PvillageAt=x:z (default the middle) generated and checked block by block, then
+        // stops (debug/VillageCheck). Its own game folder, run-village/, on the offline tools' dev seed; delete
+        // run-village/village before each run.
+        villageCheck {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-village')
+            systemProperty 'grandatlas.villageCheck', 'true'
+            systemProperty 'grandatlas.villageAt', (project.findProperty('villageAt') ?: '').toString()
+            jvmArgument '-Xmx6G'
+        }
         // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops
         // (debug/FloorCheck, docs/FLOOR_API.md). Its own game folder; delete run-floor/floor before each run.
         // Builds the test floor's region map and checks it, no chunks generated (debug/RegionCheck, docs/REGIONS_PLAN.md).
+        // Runs every /grandatlas command and locate kind and reports (debug/CommandCheck), then stops.
+        // Its own game folder, on the seed in run-commands/server.properties.
+        commandCheck {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-commands')
+            systemProperty 'grandatlas.commandCheck', 'true'
+            jvmArgument '-Xmx6G'
+        }
         regionCheck {
             server()
             programArgument '--nogui'
@@ -331,4 +351,5 @@ tasks.register('checkCore', JavaExec) {
     workingDir = rootProject.projectDir
 }
 
-tasks.named('check') { dependsOn 'checkCore' }
+// Not wired into check/build: a jar build took 10 minutes with it. Run :mc1211:checkCore before a commit or
+// a release and after terrain changes (2026-12-09).

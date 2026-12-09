@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "grandatlas:yappling_village",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 26,
+    "separation": 10,
+    "salt": 12082026,
+    "spread_type": "linear"
+  }
+}

@@ -11,6 +11,15 @@
 - Datapacks and other mods can add their own region types (`data/<ns>/grandatlas/region/`), and query
   regions through `com.seaweed.grandatlas.api.GrandAtlasRegions` (docs/REGIONS.md).
 - `/grandatlas region here | list | map | locate <type>`.
+- **Yappling villages:** walled towns of sandstone and sulfur brick round a giant bell, mostly in jungles,
+  sometimes in savannas and deserts. Each town is a bell ward with one to three smaller wards leaning on it
+  (L-, T- or cross-shaped), walled off from each other with gates between, a main gate on the bell's door
+  side and sometimes a second. Roads bend from every gate into the town; homes, shops, map makers, farms, a
+  hospital, a smith and a tower stand along them. The land inside the walls is levelled (within 3 blocks)
+  and eases into the country round; chests, barrels and shelves roll fresh loot; the bell's path lamps
+  shine. Trees, bamboo and boulders keep out. `/locate structure grandatlas:yappling_village`.
+- **Vanilla Backport is now required** on 1.21.1 (1.2.2 or newer, with its library Platform): the biomes
+  and the new structures use its blocks.
 - **Themes:** large areas, 3 to 6 km across, where the whole land leans one way: the **Frostlands**
   (snowfields, snowy taiga, ice spike fields, frozen ponds, igloos with a camp outside), the **Sand Sea**
   (desert and badlands, oases with palms, half-buried sandstone ruins, caravan camps) and the **Emerald
@@ -24,11 +33,22 @@
   **Ashen Reach** (a jagged mountain ring with one gate and a spire), the **Glass Waste** (a dune sea with
   a salt pan and refuge mesas) and the **Fey Hollow** (a court mound, a pool, barrows). Realms never touch,
   rivers still find the sea through them, and datapacks can add their own (`data/<ns>/grandatlas/realm/`).
-  `/grandatlas realm here | list | locate <realm>`.
+  `/grandatlas realm here | list | sites | locate <realm>`.
+- Realm landmark sites (phase 3): each realm's centrepieces now have their spots chosen and readied: the
+  castle on its crown, the temple on the plateau's high edge, the watch-hall high in the snow, the black
+  spire, the gate fortress in the pass, the buried city, the stone circle and more. Each gets a level pad,
+  and where a small hill stands between a landmark and its realm's hub it is shaved into a saddle so they
+  see each other; big trees and rock formations keep out of the view. The sites are empty for now (the
+  builds come next); `/grandatlas realm sites` lists them.
 - Sculpts (core/Sculpt): 3D carves over the heightmap for overhangs; the twin peaks are now one mountain split by a jagged, overhanging cleft, with strata ledges and bare rock.
 - The H2CO3 pack's birch trees no longer carry diorite and andesite (birch wood instead).
 - Realm lakes fill: half their part across with a natural shoreline, no longer refused by the river network (fjords, rivers crossing the bowl, a dip at the bowl's edge). Realm marshes have pools.
 - Pillar mountains (the Zhangjiajie-style rock towers) are 7% as common: they crowded each other and structures.
+- **Fixed:** in packs where another mod injects biomes through Lithostitched (Thaumaturge does), Grand Atlas's biome source is wrapped, and Grand Atlas no longer recognised it: themes, realms, regions and the blend of Biomes O' Plenty / BWG biomes were all silently off. It now looks through the wrapper.
+- `/grandatlas locate plateau_edge` finds the nearest Great Plateau's rim (a spot on the cliff top, with the drop below), and `plateau_waterfall` the nearest waterfall pouring off one.
+- Commands checked one by one (docs/COMMANDS.md, a new reference): `region`, `theme` and `realm locate` now tab-complete their names, and `region locate` takes names without `grandatlas:`; `locate composite_<kind>` offers only kinds that can stand on another; `locate rift` and `great_rift` say whether the rift opens to the sky; `locate` no longer offers the retired Hanging Mountains, and the wonders are searched out to about 30 km.
+- Great rifts (the kilometre-long chasms 250-450 deep, crossed by stone bridges) are three times as common: one rift in four is great, not one in twelve. On land, about one opens to the sky in every 7 km square (it was one in every 12); every great rift of before is still there.
+- Spire districts are fewer and sparser: on 8% of land instead of 15%, with a spire in about 15% of their cells instead of 36% (about a fifth as many spires in all).
 - Only still water freezes in the cold (lakes, pools): running rivers in snowy country stay open, where all of them were iced over.
 - Sea and shore structures (shipwrecks, ocean ruins, pirate villages...) are judged too: one at sea needs open water over its whole footprint and an even seabed, so none is built up a fjord wall or a sea cliff; one on the shore needs gentle ground.
 - Terrain sweep fixes (docs/TERRAIN_SWEEP_2026-12-08.md):

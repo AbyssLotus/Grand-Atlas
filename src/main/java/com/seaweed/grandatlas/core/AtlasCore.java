@@ -172,6 +172,11 @@ public final class AtlasCore {
             mosaic.direct(realmTerrain);
             macros.direct(realmTerrain);
             volcanicWastes.heroes(realmTerrain);
+            realmTerrain.sites(new RealmSites(realmField, (px, pz) -> sampleBase(px, pz).height(), (px, pz) -> {
+                ColumnSample c = sampleBase(px, pz);
+                // Ordinary ground: no 3D carve, wind-cut rock or plateau wall would leave a pad level.
+                return Double.isNaN(c.water()) && c.height() > SEA_LEVEL + 2 && c.sculpt() == null && c.rock() <= 0 && c.wall() == null;
+            }));
         } else {
             realmTerrain = null;
         }
@@ -359,6 +364,11 @@ public final class AtlasCore {
         return true;
     }
 
+    /** The realms' landmark sites and view lanes (T2 phase 3), or null in a world without realms. */
+    public RealmSites realmSites() {
+        return realmTerrain == null ? null : realmTerrain.sites();
+    }
+
     /** Cached column lookup; use this from hot paths. */
     public ColumnSample column(int x, int z) {
         return cache.get().get(this, x, z);
@@ -369,9 +379,37 @@ public final class AtlasCore {
         return sample((double) x, (double) z);
     }
 
-    /** Uncached column computation at any point (the self-checks probe between blocks). */
+    /** Uncached column computation at any point (the self-checks probe between blocks), Yappling villages levelled. */
     public ColumnSample sample(double x, double z) {
+        ColumnSample c = sample(x, z, true);
+        return villages ? com.seaweed.grandatlas.core.village.YapplingPlan.level(this, villageSeed, c, x, z) : c;
+    }
+
+    /** The finished column before any Yappling village levels it: what villages are planned on. Uncached. */
+    public ColumnSample sampleNatural(double x, double z) {
         return sample(x, z, true);
+    }
+
+    private volatile boolean villages;
+    private volatile long villageSeed;
+
+    /**
+     * Turns the Yappling villages' levelled ground on, for the world with this seed (their sites follow
+     * vanilla's structure grid, which goes by the world seed, not the core's). Set as the world's
+     * generator is made, before any column is asked for.
+     */
+    public void villages(long worldSeed) {
+        villageSeed = worldSeed;
+        villages = true;
+    }
+
+    /** The world seed the villages go by, if {@link #villages} was called. */
+    public long villageSeed() {
+        return villageSeed;
+    }
+
+    public boolean villagesOn() {
+        return villages;
     }
 
     /**
@@ -649,6 +687,9 @@ public final class AtlasCore {
                 flowZ = carve.flowZ;
                 spill = carve.spill;
             }
+            // A realm landmark's pad keeps its level where a valley passing by cut it (T2 phase 3); a river
+            // through the pad keeps its channel.
+            if (realmTerrain != null && realmTerrain.sites() != null && Double.isNaN(water)) height = realmTerrain.sites().hold(x, z, height);
         }
         if (site != null) {
             // What is cut into the ground (ponds, sinkholes, cenotes), after the rivers it keeps clear of.

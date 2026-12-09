@@ -140,6 +140,33 @@ with no names or pieces taken from them.
 | `shape:mesa` | a sheer flat-topped rock 55 over the country round it |
 | `shape:ring` (on a realm) | a jagged mountain ring just inside the rim, broken once at its `gate` part |
 
+### Landmark sites and sightlines (phase 3)
+
+A part with a `landmark` gets a **site**: the spot its centrepiece will stand on, a level **pad** of the
+landmark's `radius`, and (unless `"sight": false`) a **view lane** to the realm's **hub** landmark (the one
+marked `"hub": true`, else the one nearest the centre). The sites are left empty; the builds are phase 4.
+
+- **Siting.** `heart`: the part's middle (within a quarter of its radius). `high`: its proudest high ground
+  (height over the land 60 blocks round, flat enough for the pad). `low`: calm flat ground near its middle,
+  not a valley floor a river will take. `front`: flat ground on the side facing the hub. Every siting but
+  the hub's also favours a spot the hub can see. Only dry, ordinary ground counts (no water, wind-cut rock,
+  plateau wall or 3D carve), and the spot is chosen on the shaped ground before rivers, the same in any order
+  (core/RealmSites).
+- **Pads.** Level at the middle of the footprint's heights (as much cut as filled), easing into the land
+  over 16 blocks; a valley cut past a pad is raised back to its level, a river through it keeps its channel.
+- **Lanes.** From eye to eye, 14 blocks over each pad. Where the ground comes within 8 blocks of the line
+  it is shaved down, so trees on what's left don't hide the view, easing back to the land over 40 blocks
+  plus three times the cut (a saddle, not a slot). A hill needing more than 36 blocks off is a mountain:
+  the lane is left blocked and the ground whole. Big trees and rock formations keep out of a pad and of a
+  lane's 18-block core wherever the ground there is within 40 blocks of the line.
+
+| Realm | Landmark sites (hub first) |
+|---|---|
+| Crownlands | castle (heart of the crown hill), temple (plateau, high), forge-hall (volcano, front), watch-hall (snow, high), oasis town (desert, low), ruined bridge (before the Sundered Pair); off the sightlines: blade in stone (forest), falls village (water), lantern village (hidden valley) |
+| Ashen Reach | black spire (heart), gate fortress (the pass), forge cave (fire, front); sunken stones (marsh) |
+| Glass Waste | buried city (low), three cliff refuges (on the mesas) |
+| Fey Hollow | stone circle (court mound); barrow door (barrows) |
+
 ### Turning realms on
 
 A `realms` block in the regions block's `themes`. Grand Atlas's overworld lists all four:
@@ -162,17 +189,19 @@ A `realms` block in the regions block's `themes`. Grand Atlas's overworld lists 
   "steer": { "temperature": 0.9, "humidity": -0.9, "strength": 0.95 },
   "places": "", "region_density": 1, "terrain": "shape:ring",
   "parts": [
-    { "id": "spire", "angle": 0, "dist": 0, "size": 0.1, "terrain": "shape:spire_knoll" },
+    { "id": "spire", "angle": 0, "dist": 0, "size": 0.1, "terrain": "shape:spire_knoll",
+      "landmark": { "id": "black_spire", "radius": 16, "siting": "heart", "hub": true } },
     { "id": "gate", "angle": 180, "dist": 0.92, "size": 0.1, "wander": 0.3, "terrain": "shape:pass" }
   ]
 }
 ```
 
 A part: `id`, `angle` (none: anywhere), `dist`, `size`, `wander` (0..1), `count` (copies always wander),
-`required` (default true), `steer`, `places`, `terrain`.
+`required` (default true), `steer`, `places`, `terrain`, `landmark` (`{ "id", "radius", "siting", "sight",
+"hub" }`, above).
 
-`/grandatlas realm here | list | locate <realm>`: the realm where you stand with every part's place, the
-realms within about 30 km, the nearest of a kind. In code: `ThemeField.realms()` (`core/theme/RealmField`).
+`/grandatlas realm here | list | sites | locate <realm>`: the realm where you stand with every part's place, the
+realms within about 30 km, the landmark sites and view lanes of the realm here, the nearest of a kind. In code: `ThemeField.realms()` (`core/theme/RealmField`).
 
 ## Checks
 

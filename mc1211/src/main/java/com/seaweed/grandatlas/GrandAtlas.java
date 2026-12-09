@@ -21,6 +21,7 @@ public class GrandAtlas {
         com.seaweed.grandatlas.entity.ModEntities.register(modBus);
         com.seaweed.grandatlas.debug.AtlasDebug.register(modBus);
         com.seaweed.grandatlas.world.region.Regions.register(modBus); // regions (docs/REGIONS_PLAN.md)
+        com.seaweed.grandatlas.world.village.YapplingVillages.register(modBus); // the Yappling villages (core/village/YapplingPlan)
         // The caveSurvey dev run: the cave survey once the server is up, then stop (docs/CAVE_RESEARCH.md).
         if (Boolean.getBoolean("grandatlas.caveSurvey")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
@@ -66,6 +67,13 @@ public class GrandAtlas {
                 e.getServer().halt(false);
             });
         }
+        // The villageCheck dev run: the nearest Yappling village generated and checked block by block (debug/VillageCheck), then stop.
+        if (Boolean.getBoolean("grandatlas.villageCheck")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
+                com.seaweed.grandatlas.debug.VillageCheck.run(e.getServer());
+                e.getServer().halt(false);
+            });
+        }
         // The deepCheck dev run: generate falls of the deep network, let fluids run, report, stop (debug/DeepCheck).
         if (Boolean.getBoolean("grandatlas.deepCheck")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,
@@ -88,6 +96,13 @@ public class GrandAtlas {
                 e.getServer().halt(false);
             });
         }
+        // The commandCheck dev run: every /grandatlas command and locate kind run and reported (debug/CommandCheck), then stops.
+        if (Boolean.getBoolean("grandatlas.commandCheck")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
+                com.seaweed.grandatlas.debug.CommandCheck.run(e.getServer());
+                e.getServer().halt(false);
+            });
+        }
         // The regionCheck dev run: builds the test floor's region map and checks it (debug/RegionCheck), then stops.
         if (Boolean.getBoolean("grandatlas.regionCheck")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
@@ -102,7 +117,8 @@ public class GrandAtlas {
             var biomes = server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
             long seed = server.getWorldData().worldGenOptions().seed();
             for (var stem : server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.LEVEL_STEM)) {
-                if (stem.generator().getBiomeSource() instanceof com.seaweed.grandatlas.world.AtlasBiomeSource source) {
+                com.seaweed.grandatlas.world.AtlasBiomeSource source = com.seaweed.grandatlas.world.AtlasBiomeSource.unwrap(stem.generator().getBiomeSource());
+                if (source != null) {
                     source.harvestModded(biomes, seed);
                     if (!source.modded().isEmpty()) com.seaweed.grandatlas.world.ModdedBiomes.enableSurfaceRules(stem.generator());
                 }
