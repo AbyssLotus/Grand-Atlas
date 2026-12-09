@@ -114,8 +114,8 @@ public record AtlasAssets() implements AtlasFeature {
                         pz = cd.z;
                         a = cd.a;
                     }
-                    // Not in a region's clearing (docs/REGIONS.md): no tree through the campfire.
-                    if (com.seaweed.grandatlas.world.region.dress.Dressing.keepsClear(level, new BlockPos(px, 0, pz))) continue;
+                    // Not in a Yappling village (world/Clearing): no tree through its streets.
+                    if (Clearing.keepsClear(level, new BlockPos(px, 0, pz))) continue;
                     int turn = layer == Layer.FIN ? 0 : (int) ((h >>> 20) & 3); // fins lean one way: the wind's
                     // Anything anchored outside a clearing must not spread over it either: no rock, no crown.
                     if (overClearing(level, a, px, pz)) continue;
@@ -133,7 +133,7 @@ public record AtlasAssets() implements AtlasFeature {
 
     /**
      * Every asset whose anchor lies in [x0, x1) x [z0, z1), judged from the core as {@link #place} judges
-     * it (leaving out region clearings and modded biomes, which need a level). For the terrain sweep's
+     * it (leaving out village clearings and modded biomes, which need a level). For the terrain sweep's
      * overlap check; trees only when asked (they are dense).
      */
     public static java.util.List<Placed> placedIn(AtlasCore core, int x0, int z0, int x1, int z1, boolean trees) {
@@ -457,10 +457,7 @@ public record AtlasAssets() implements AtlasFeature {
         if (c.sculpt() != null) return false; // nothing in a cleft or over an undercut (core/Sculpt)
         if (c.shore() != null && (c.shore().stack() || c.shore().feature() != null
                 || c.height() < AtlasCore.SEA_LEVEL + 14 && c.shore().distance() < Math.max(c.shore().beachWidth(), 0) + 12)) return false;
-        if (core.setPieces().nearTree(x, z) || core.setPieces().nearWell(x, z)) return false;
-        // Nothing big on a realm landmark's pad or in a view lane to it (T2 phase 3).
-        var sites = core.realmSites();
-        return sites == null || !sites.keepClear(x, z, 4, c.height());
+        return !core.setPieces().nearTree(x, z) && !core.setPieces().nearWell(x, z);
     }
 
     private static Country country(BiomeKind b) {
@@ -658,13 +655,13 @@ public record AtlasAssets() implements AtlasFeature {
         return false;
     }
 
-    /** True when any of the asset's footprint (sampled every 4 blocks) lies in a region's clearing. */
+    /** True when any of the asset's footprint (sampled every 4 blocks) lies in a Yappling village (world/Clearing). */
     private static boolean overClearing(WorldGenLevel level, Asset a, int px, int pz) {
         int r = a.reach() + 1;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int dz = -r; dz <= r; dz += 4) {
             for (int dx = -r; dx <= r; dx += 4) {
-                if (com.seaweed.grandatlas.world.region.dress.Dressing.keepsClear(level, p.set(px + dx, 0, pz + dz))) return true;
+                if (Clearing.keepsClear(level, p.set(px + dx, 0, pz + dz))) return true;
             }
         }
         return false;

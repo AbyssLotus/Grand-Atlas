@@ -3,6 +3,7 @@ package com.seaweed.grandatlas.core;
 import com.seaweed.grandatlas.core.hydro.Drainage;
 import com.seaweed.grandatlas.core.landform.Landform;
 import com.seaweed.grandatlas.core.micro.Features;
+import com.seaweed.grandatlas.core.noise.GradientNoise;
 import com.seaweed.grandatlas.core.micro.MesoKind;
 import com.seaweed.grandatlas.core.micro.MesoSite;
 import com.seaweed.grandatlas.core.micro.MicroFeature;
@@ -38,8 +39,8 @@ public final class SelfCheck {
     private record Section(String name, Runnable run) {}
 
     /**
-     * Every section on its own thread: run one after another they took about 10 minutes, the realm and
-     * river sections 2-3 each (2026-12-09). Each section builds its own cores and reads no other's state,
+     * Every section on its own thread: run one after another they took about 10 minutes, the river
+     * sections 2-3 each (2026-12-09). Each section builds its own cores and reads no other's state,
      * and a core is safe on many threads (the game drives it from C2ME's). Names given on the command
      * line run only those sections.
      */
@@ -52,8 +53,7 @@ public final class SelfCheck {
                 new Section("macroEdges", SelfCheck::macroEdges), new Section("rivers", SelfCheck::rivers),
                 new Section("riverContainment", SelfCheck::riverContainment), new Section("mesoSites", SelfCheck::mesoSites),
                 new Section("passages", SelfCheck::passages), new Section("megaCaverns", SelfCheck::megaCaverns),
-                new Section("regions", SelfCheck::regions), new Section("themes", SelfCheck::themes),
-                new Section("realms", SelfCheck::realms), new Section("realmSites", SelfCheck::realmSites));
+                new Section("twinPeaks", SelfCheck::twinPeaks));
         java.util.Set<String> only = new HashSet<>(List.of(args));
         List<Section> run = all.stream().filter(s -> only.isEmpty() || only.contains(s.name())).toList();
         long t0 = System.nanoTime();
@@ -61,7 +61,7 @@ public final class SelfCheck {
         var pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
         List<java.util.concurrent.Future<String>> done = new ArrayList<>();
         // Slowest first, so the long ones start at once.
-        List<String> slow = List.of("realmSites", "realms", "riverContainment", "rivers", "mesoSites", "regions", "passages", "noSeams");
+        List<String> slow = List.of("riverContainment", "rivers", "mesoSites", "passages", "twinPeaks", "noSeams");
         List<Section> order = new ArrayList<>(run);
         order.sort(java.util.Comparator.comparingInt(s -> slow.contains(s.name()) ? slow.indexOf(s.name()) : slow.size()));
         java.util.Map<String, java.util.concurrent.Future<String>> byName = new HashMap<>();
@@ -94,273 +94,52 @@ public final class SelfCheck {
         OUT.get().append(line).append('\n');
     }
 
-    /**
-     * Themes (docs/THEMES.md): laid out the same twice and in any order; outside every theme the world is
-     * exactly the unthemed one; inside, the climate moves toward the theme's.
-     */
-    private static void themes() {
-        long seed = 12345;
-        var spec = com.seaweed.grandatlas.core.theme.TestThemes.spec();
-        AtlasCore plain = new AtlasCore(seed), a = new AtlasCore(seed, FloorSpec.NONE.withThemes(spec)), b = new AtlasCore(seed, FloorSpec.NONE.withThemes(spec));
-        var ta = a.world().themes();
-        var tb = b.world().themes();
-        boolean same = true;
-        for (int j = 3; j >= -3; j--) for (int i = 3; i >= -3; i--) tb.cell(i, j); // b builds its squares in the opposite order
-        for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) same &= java.util.Objects.equals(ta.cell(i, j), tb.cell(i, j));
-        check(same, "themes: the same layout from two cores, built in opposite orders");
-        int outside = 0, outsideSame = 0, inside = 0, toward = 0;
-        for (int k = 0; k < 3000; k++) {
-            double x = -15000 + (k * 7919L) % 30000, z = -15000 + (k * 104729L) % 30000;
-            var h = ta.at(x, z);
-            double tp = plain.world().at(x, z).temperature(), tt = a.world().at(x, z).temperature();
-            if (h == null) {
-                outside++;
-                if (Double.compare(tp, tt) == 0 && Double.compare(plain.world().at(x, z).humidity(), a.world().at(x, z).humidity()) == 0) outsideSame++;
-            } else if (h.weight() > 0.9) {
-                inside++;
-                if (Math.abs(tt - h.theme().def().steerT()) <= Math.abs(tp - h.theme().def().steerT()) + 1e-9) toward++;
-            }
-        }
-        check(outside > 0 && outsideSame == outside, "themes: outside every theme the climate is the unthemed world's (" + outsideSame + " of " + outside + ")");
-        check(inside > 0 && toward == inside, "themes: inside, the temperature moves toward the theme's (" + toward + " of " + inside + ")");
-        AtlasCore none = new AtlasCore(seed, FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.ThemeSpec.NONE));
-        boolean noneSame = true;
-        for (int k = 0; k < 500; k++) noneSame &= none.column(k * 37 - 9000, k * 53 - 13000).height() == plain.column(k * 37 - 9000, k * 53 - 13000).height();
-        check(noneSame, "themes: an empty theme list gives the unthemed world");
-    }
-
-    /**
-     * Realms (docs/THEMES.md, T2): laid out the same in any order; every realm placed has every required
-     * part, clear of each other; realms never touch; the plateau keeps its place south of the castle; the
-     * flagship share is in the asked-for range; outside realms the world is the themes-only one.
-     */
-    /**
-     * Realm landmark sites and sightlines (docs/THEMES.md, T2 phase 3): every landmark part gets a site, the same
-     * from a second core; pads come out level on the finished ground (a river through one excepted); and every
-     * lane left open sees clear over the finished ground.
-     */
-    private static void realmSites() {
-        long seed = 12345;
-        var spec = FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.TestRealms.withThemes());
-        AtlasCore a = new AtlasCore(seed, spec), b = new AtlasCore(seed, spec);
-        var ra = a.world().themes().realms();
-        int span = 3, expected = 0, sites = 0, dry = 0, level = 0, lanes = 0, open = 0, clear = 0;
-        boolean same = true;
-        java.util.Set<Long> seen = new HashSet<>();
-        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) {
-            var r = ra.cell(i, j);
-            if (r == null || !seen.add(r.id())) continue;
-            for (var p : r.parts()) if (p.def().landmark() != null) expected++;
-            var ss = a.realmSites().sites(r);
-            same &= ss.equals(b.realmSites().sites(b.world().themes().realms().cell(i, j)));
-            for (var st : ss) {
-                sites++;
-                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
-                boolean wet = false;
-                for (int q = 0; q < 16; q++) for (double f : new double[] {0.45, 0.9}) {
-                    ColumnSample c = a.column((int) Math.floor(st.x() + Math.cos(q * Math.PI / 8) * st.radius() * f), (int) Math.floor(st.z() + Math.sin(q * Math.PI / 8) * st.radius() * f));
-                    lo = Math.min(lo, c.surfaceY());
-                    hi = Math.max(hi, c.surfaceY());
-                    wet |= !Double.isNaN(c.water()) && c.water() > c.height();
-                }
-                if (wet) continue;
-                dry++;
-                if (hi - lo <= 3) level++;
-            }
-            for (var l : a.realmSites().lanes(r)) {
-                lanes++;
-                if (!l.open()) continue;
-                open++;
-                double len = Math.hypot(l.b().x() - l.a().x(), l.b().z() - l.a().z());
-                boolean ok = true;
-                for (int k = 1; k < len / 8; k++) {
-                    double t = k * 8 / len, d = t * len;
-                    if (d < l.a().radius() + 24 || len - d < l.b().radius() + 24) continue;
-                    int g = a.column((int) Math.floor(l.a().x() + (l.b().x() - l.a().x()) * t), (int) Math.floor(l.a().z() + (l.b().z() - l.a().z()) * t)).surfaceY();
-                    if (g > l.ay() + (l.by() - l.ay()) * t) ok = false;
-                }
-                if (ok) clear++;
-            }
-        }
-        check(same && sites >= expected * 0.9, "realm sites: " + sites + " of " + expected + " landmarks sited, the same from a second core " + same);
-        check(level >= dry * 0.85, "realm sites: pads level (3 blocks) on the finished ground: " + level + " of " + dry + " dry pads");
-        check(open >= lanes * 0.65 && clear == open, "realm sites: " + open + " of " + lanes + " view lanes open, " + clear + " of them clear over the finished ground");
-    }
-
-    private static void realms() {
-        long seed = 12345;
-        var withRealms = com.seaweed.grandatlas.core.theme.TestRealms.withThemes();
-        AtlasCore t1 = new AtlasCore(seed, FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.TestThemes.spec()));
-        AtlasCore a = new AtlasCore(seed, FloorSpec.NONE.withThemes(withRealms)), b = new AtlasCore(seed, FloorSpec.NONE.withThemes(withRealms));
-        var ra = a.world().themes().realms();
-        var rb = b.world().themes().realms();
-        int span = 5;
-        for (int j = span; j >= -span; j--) for (int i = span; i >= -span; i--) rb.cell(i, j);
-        boolean same = true;
-        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) same &= java.util.Objects.equals(ra.cell(i, j), rb.cell(i, j));
-        check(same, "realms: the same layout from two cores, built in opposite orders");
-        int realms = 0, flag = 0, missing = 0, overlaps = 0, touching = 0, crowns = 0, plateauSouth = 0;
-        java.util.List<com.seaweed.grandatlas.core.theme.RealmField.Realm> all = new java.util.ArrayList<>();
-        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) {
-            var r = ra.cell(i, j);
-            if (r == null) continue;
-            realms++;
-            all.add(r);
-            if (r.def().flagship()) flag++;
-            for (var p : r.def().parts()) {
-                if (!p.required()) continue;
-                long n = r.parts().stream().filter(q -> q.def() == p).count();
-                if (n != p.count()) missing++;
-            }
-            for (int x = 0; x < r.parts().size(); x++) for (int y = x + 1; y < r.parts().size(); y++) {
-                var p = r.parts().get(x);
-                var q = r.parts().get(y);
-                if (Math.hypot(p.x() - q.x(), p.z() - q.z()) < (p.r() + q.r()) * 0.9 - 1e-6) overlaps++;
-            }
-            if (r.def().id().endsWith("crownlands")) {
-                crowns++;
-                var castle = r.part("castle");
-                var plateau = r.part("plateau");
-                if (castle != null && plateau != null && plateau.z() > castle.z() && Math.abs(plateau.x() - r.x()) < r.radius() * 0.1) plateauSouth++;
-            }
-        }
-        for (int x = 0; x < all.size(); x++) for (int y = x + 1; y < all.size(); y++) {
-            var p = all.get(x);
-            var q = all.get(y);
-            if (Math.hypot(p.x() - q.x(), p.z() - q.z()) < p.reach() + q.reach()) touching++;
-        }
-        check(realms > 10 && missing == 0 && overlaps == 0, "realms: " + realms + " placed, required parts missing " + missing + ", parts overlapping " + overlaps);
-        check(touching == 0, "realms: none touch another (" + touching + " pairs)");
-        check(crowns > 0 && plateauSouth == crowns, "realms: the Crownlands' plateau south-centre, south of the castle (" + plateauSouth + " of " + crowns + ")");
-        double share = realms == 0 ? 0 : (double) flag / realms;
-        check(share >= 0.1 && share <= 0.35, String.format("realms: flagship share %.0f%% (%d of %d)", 100 * share, flag, realms));
-        int outside = 0, outsideSame = 0;
-        for (int k = 0; k < 3000; k++) {
-            double x = -80000 + (k * 7919L) % 160000, z = -80000 + (k * 104729L) % 160000;
-            var h = ra.at(x, z);
-            if (h != null) continue;
-            // A theme whose heart a realm took is gone, so compare where both worlds have the same theme (or none).
-            var th1 = t1.world().themes().themeAt(x, z);
-            var th2 = a.world().themes().themeAt(x, z);
-            if (!java.util.Objects.equals(th1 == null ? null : th1.theme(), th2 == null ? null : th2.theme())) continue;
-            outside++;
-            if (Double.compare(t1.world().at(x, z).temperature(), a.world().at(x, z).temperature()) == 0
-                    && Double.compare(t1.world().at(x, z).humidity(), a.world().at(x, z).humidity()) == 0) outsideSame++;
-        }
-        check(outside > 0 && outsideSame == outside, "realms: outside every realm (and any theme a realm displaced) the climate is the themes-only world's (" + outsideSame + " of " + outside + ")");
-
-        // Phase 2, the ground: every part's landform or macro is there, and the rivers and their water still behave.
-        int shaped = 0, right = 0, wet = 0;
-        com.seaweed.grandatlas.core.theme.RealmField.Realm crown = null, ash = null;
-        for (var r : all) {
-            if (crown == null && r.def().id().endsWith("crownlands")) crown = r;
-            if (ash == null && r.def().id().endsWith("ashen_reach")) ash = r;
-            for (var p : r.parts()) {
-                String t = p.def().terrain();
-                if (!t.startsWith("landform:") && !t.startsWith("macro:")) continue;
-                shaped++;
-                ColumnSample c = a.sample(p.x(), p.z());
-                if (c.isOcean() || c.landform().id().equals("ocean")) { // the sea reaching its heart: none can be forced there
-                    wet++;
-                    continue;
-                }
-                boolean ok = t.startsWith("landform:") ? c.landform().id().equals(t.substring(9))
-                        : c.macro() != null && c.macro().id().equals(t.substring(6));
-                // Two parts' hearts in one big province: it is the nearer one's.
-                if (!ok && t.startsWith("landform:")) ok = r.parts().stream().anyMatch(q -> q != p
-                        && q.def().terrain().equals("landform:" + c.landform().id()) && a.mosaic().cellOf(q.x(), q.z()) == a.mosaic().cellOf(p.x(), p.z()));
-                if (ok) right++;
-                else println("        " + r.def().id() + " " + p.def().id() + ": " + c.landform().id() + " / " + (c.macro() == null ? "-" : c.macro().id()));
-            }
-        }
-        check(shaped > 0 && right == shaped - wet && wet * 10 <= shaped, "realms: every part's landform or macro stands at its heart ("
-                + right + " of " + (shaped - wet) + ", " + wet + " more with the sea at the heart)");
-        for (var r : new com.seaweed.grandatlas.core.theme.RealmField.Realm[] {crown, ash}) {
-            if (r == null) continue;
-            String name = r.def().id().replace("grandatlas:", "");
-            rivers(a, r.x(), r.z(), r.reach(), 1, 20, "realms: rivers in a " + name);
-            riverContainment(a, r.x(), r.z(), r.reach(), 2000, "realms: river water contained in a " + name);
-        }
-    }
-
     private static void check(boolean ok, String what) {
         println((ok ? "  ok    " : "  FAIL  ") + what);
         if (!ok) failures.incrementAndGet();
     }
 
     /**
-     * Regions (docs/REGIONS_PLAN.md, phase R1): on a 2 km test floor, two builds give the same map; over
-     * many floors every guaranteed region is placed, none closest-fit-forced past what its land allows
-     * is counted; no region reaches the lip or a pad it doesn't sit on, and every child lies in its parent.
+     * Twin peaks (core/TwinPeakSites): laid out the same by two cores asking in opposite orders; some in a
+     * 24 km square; each a real mountain over its ground with its cleft carved, and nothing of it reaching
+     * past its own square.
      */
-    private static void regions() {
-        int seeds = Integer.getInteger("grandatlas.regionSeeds", 24);
-        com.seaweed.grandatlas.core.region.RegionMap first = null;
+    private static void twinPeaks() {
+        long seed = -2953816398943392853L;
+        AtlasCore core = new AtlasCore(seed), again = new AtlasCore(seed);
+        int lo = GradientNoise.floor(-12000 / TwinPeakSites.CELL), hi = GradientNoise.floor(12000 / TwinPeakSites.CELL);
+        List<TwinPeaks> found = new ArrayList<>();
         boolean same = true;
-        int missing = 0, closest = 0, offFloor = 0, onPads = 0, outsideParent = 0, total = 0, sockets = 0, floors = 0;
-        for (int s = 0; s < seeds; s++) {
-            AtlasCore core = new AtlasCore(1000 + s, com.seaweed.grandatlas.core.region.TestRegions.floor(s));
-            com.seaweed.grandatlas.core.region.RegionMap map = com.seaweed.grandatlas.core.region.TestRegions.build(core);
-            floors++;
-            if (s == 0) {
-                first = map;
-                AtlasCore again = new AtlasCore(1000, com.seaweed.grandatlas.core.region.TestRegions.floor(0));
-                same = com.seaweed.grandatlas.core.region.TestRegions.build(again).digest() == map.digest();
-            }
-            for (String note : map.notes()) {
-                if (note.contains("found no room")) missing++;
-                if (note.contains("closest fit")) closest++;
-            }
-            Floor floor = core.floor();
-            for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
-                total++;
-                for (int k = 0; k < 16; k++) {
-                    double t = k * Math.PI / 8;
-                    double c = Math.cos(r.angle()), sn = Math.sin(r.angle());
-                    double lu = Math.cos(t) * r.a(), lv = Math.sin(t) * r.b();
-                    double px = r.x() + lu * c - lv * sn, pz = r.z() + lu * sn + lv * c;
-                    if (floor.edge(px, pz) < floor.reach()) offFloor++;
-                    if (r.def().onPad() < 0 && r.parent() < 0) {
-                        for (FloorSpec.Pad p : floor.pads()) if (Math.hypot(px - p.x(), pz - p.z()) < p.radius() + p.blend()) onPads++;
-                    }
-                    if (r.parent() >= 0 && map.get(r.parent()).inside(px, pz) > 1.0) outsideParent++;
+        for (int j = lo; j <= hi; j++) for (int i = lo; i <= hi; i++) {
+            TwinPeaks t = core.twinPeaks().cell(i, j);
+            if (t != null) found.add(t);
+        }
+        for (int j = hi; j >= lo; j--) for (int i = hi; i >= lo; i--) {
+            TwinPeaks t = core.twinPeaks().cell(i, j), u = again.twinPeaks().cell(i, j);
+            same &= t == null ? u == null : u != null && t.x() == u.x() && t.z() == u.z() && t.radius() == u.radius();
+        }
+        int tall = 0, carved = 0, contained = 0;
+        for (TwinPeaks t : found) {
+            double top = -1e9;
+            boolean sculpted = false;
+            for (double d = -0.4; d <= 0.4; d += 0.02) {
+                for (double e = -0.4; e <= 0.4; e += 0.02) {
+                    ColumnSample c = core.column((int) (t.x() + d * t.radius()), (int) (t.z() + e * t.radius()));
+                    top = Math.max(top, c.height());
+                    sculpted |= c.sculpt() != null;
                 }
             }
-            sockets += map.sockets().size();
+            ColumnSample foot = core.sampleBase(t.x() + 1.6 * t.radius(), t.z());
+            if (top > foot.height() + 250) tall++;
+            if (sculpted) carved++;
+            double edge = TwinPeaks.REACH * t.radius();
+            int i = GradientNoise.floor(t.x() / TwinPeakSites.CELL), j = GradientNoise.floor(t.z() / TwinPeakSites.CELL);
+            if (GradientNoise.floor((t.x() - edge) / TwinPeakSites.CELL) == i && GradientNoise.floor((t.x() + edge) / TwinPeakSites.CELL) == i
+                    && GradientNoise.floor((t.z() - edge) / TwinPeakSites.CELL) == j && GradientNoise.floor((t.z() + edge) / TwinPeakSites.CELL) == j) contained++;
         }
-        check(same && missing == 0 && offFloor == 0 && onPads == 0 && outsideParent == 0, String.format(
-                "regions: %d floors, %d regions, %d sockets; same map twice %s; guarantees with no room %d, by closest fit %d; edge points past the lip %d, on pads %d, outside parent %d",
-                floors, total, sockets, same, missing, closest, offFloor, onPads, outsideParent));
-
-        // An endless world (D1): areas built in two orders on two worlds come out the same, and every
-        // region keeps inside its own area.
-        AtlasCore plain = new AtlasCore(77);
-        var spec = com.seaweed.grandatlas.core.region.TestRegions.spec();
-        var probe = com.seaweed.grandatlas.core.region.TestRegions.probe(plain);
-        var w1 = new com.seaweed.grandatlas.core.region.RegionWorld(plain.floor(), spec, 99, probe);
-        var w2 = new com.seaweed.grandatlas.core.region.RegionWorld(plain.floor(), spec, 99, probe);
-        int[][] order = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {-1, -1}, {-2, 1}};
-        long[] d1 = new long[order.length];
-        for (int k = 0; k < order.length; k++) d1[k] = w1.area(order[k][0], order[k][1]).digest();
-        boolean orderFree = true;
-        for (int k = order.length - 1; k >= 0; k--) orderFree &= w2.area(order[k][0], order[k][1]).digest() == d1[k];
-        int areaRegions = 0, outside = 0, landless = 0;
-        int a = com.seaweed.grandatlas.core.region.RegionWorld.AREA, m = com.seaweed.grandatlas.core.region.RegionWorld.MARGIN;
-        for (int[] o : order) {
-            var map = w1.area(o[0], o[1]);
-            if (map.regions().isEmpty()) landless++;
-            for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
-                areaRegions++;
-                double c = Math.cos(r.angle()), sn = Math.sin(r.angle());
-                for (int k = 0; k < 16; k++) {
-                    double t = k * Math.PI / 8, lu = Math.cos(t) * r.a(), lv = Math.sin(t) * r.b();
-                    double px = r.x() + lu * c - lv * sn, pz = r.z() + lu * sn + lv * c;
-                    if (px < o[0] * a + m - 1 || pz < o[1] * a + m - 1 || px > (o[0] + 1) * a - m + 1 || pz > (o[1] + 1) * a - m + 1) outside++;
-                }
-            }
-        }
-        check(orderFree && outside == 0, String.format("regions in an endless world: %d areas, %d regions (%d areas with no land), same maps in either build order %s, edge points outside their area %d",
-                order.length, areaRegions, landless, orderFree, outside));
+        check(same && !found.isEmpty() && tall == found.size() && carved == found.size() && contained == found.size(),
+                String.format("twin peaks: %d in a 24 km square, same in either order %s, 250+ over their foot %d, cleft carved %d, inside their square %d",
+                        found.size(), same, tall, carved, contained));
     }
 
     private static boolean same(ColumnSample a, ColumnSample b) {
@@ -599,7 +378,8 @@ public final class SelfCheck {
         // A granite needle's side (landform/MistyPeaks): its envelope stands over the exact ground there.
         // (Also where a macro's edge lets a needle province's needles through at part height: still sheer.)
         boolean needle = c.uncut() > c.height() + 2;
-        return c.wall() != null && c.wall().sharp() || c.shore() != null && c.shore().atFace() || needle;
+        TwinPeaks peaks = core.twinPeaks().at(x, z); // the crack over a twin peaks' cleft
+        return c.wall() != null && c.wall().sharp() || c.shore() != null && c.shore().atFace() || needle || peaks != null && peaks.atCrack(x, z);
     }
 
     /** Every M1 landform turns up, in plausible shares, across a large area. */

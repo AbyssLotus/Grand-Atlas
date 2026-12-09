@@ -1,6 +1,6 @@
 # Cliff sculpt: plan
 
-Drafted 2026-12-07. On hold: the user wants the regions (T2 realms) finished first. The list it comes from is in docs/SCULPT_TARGETS.md.
+Drafted 2026-12-07. On hold (it waited on the realms, which were dropped on 2026-12-09; not yet picked up). The list it comes from is in docs/SCULPT_TARGETS.md.
 
 ## The goal
 
@@ -48,7 +48,7 @@ All of it is carved only below the ground's surface, so nothing can float.
   - meso sites and micro features
   - plateau walls (they have their own lip)
   - coast features
-  - the realm sculpt (twin peaks)
+  - the twin peaks' sculpt (core/TwinPeaks)
 - **Under sea level.**
 
 ## The world side

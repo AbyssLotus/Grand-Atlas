@@ -50,7 +50,6 @@ public final class Solution {
 
     private final AtlasCore core;
     private final long seed, levelSeed;
-    private final ConcurrentHashMap<Long, Cell> cells = new ConcurrentHashMap<>();
 
     Solution(AtlasCore core, long seed) {
         this.core = core;
@@ -102,23 +101,14 @@ public final class Solution {
         return GradientNoise.floor(v / CELL);
     }
 
-    /** Most pieces kept cached across all cells (about 33 MB): a cell count alone let them grow to
-     * hundreds of MB once Distant Horizons generated far afield (the Shark pack, 2026-11-23). */
-    private static final int PIECE_CAP = 150_000;
-    private final java.util.concurrent.atomic.AtomicInteger pieces = new java.util.concurrent.atomic.AtomicInteger();
+    /** Cells built once and shared by every thread, the oldest dropped past about 450,000 pieces
+     * (some 100 MB at most). A solution cell holds about 5,000 pieces, so the old 150,000 cap with a
+     * clear-all kept 30 and rebuilt them over and over once Distant Horizons and a teleport both
+     * wanted cells (the Shark pack freezes, 2026-12-09). */
+    private final Once<Cell> cells = new Once<>("solution cell", 450_000, c -> c.segs.size() + 50);
 
     Cell cell(int i, int j) {
-        long k = key(i, j);
-        Cell c = cells.get(k);
-        if (c != null) return c;
-        if (cells.size() > 384 || pieces.get() > PIECE_CAP) {
-            cells.clear();
-            pieces.set(0);
-        }
-        c = build(i, j);
-        Cell prev = cells.putIfAbsent(k, c);
-        if (prev == null) pieces.addAndGet(c.segs.size());
-        return prev != null ? prev : c;
+        return cells.get(key(i, j), () -> build(i, j));
     }
 
     /** Every solution piece whose bounds meet the box, added to {@code out} once each. */

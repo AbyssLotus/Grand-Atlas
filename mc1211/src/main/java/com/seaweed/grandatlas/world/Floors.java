@@ -54,49 +54,15 @@ public final class Floors {
         }
         if (config == null) {
             IN_EFFECT.remove(dimension);
-            // An ordinary world: its themes, if its regions block lists any and regions are on (docs/THEMES.md).
-            if (!com.seaweed.grandatlas.GrandAtlasConfig.regionsEnabled()) return null;
-            com.seaweed.grandatlas.core.theme.ThemeSpec themes = themes(level, source.regions().orElse(null));
-            return themes.isEmpty() ? null : FloorSpec.NONE.withThemes(themes);
+            return null;
         }
         IN_EFFECT.put(dimension, config);
         source.bindTheme(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME));
-        FloorSpec spec = spec(config).withThemes(themes(level, config.regions().orElse(null)));
+        FloorSpec spec = spec(config);
         GrandAtlas.LOG.info("Grand Atlas: {} is a floor ({})", dimension.location(), describe(config));
         return spec.isNone() ? null : spec;
     }
 
-    /** A regions block's themes, as the core's spec, from the theme types loaded with the world. */
-    static com.seaweed.grandatlas.core.theme.ThemeSpec themes(ServerLevel level, @Nullable com.seaweed.grandatlas.api.FloorRegions regions) {
-        if (regions == null || regions.themes().isEmpty()) return com.seaweed.grandatlas.core.theme.ThemeSpec.NONE;
-        var block = regions.themes().get();
-        var registry = level.registryAccess().registryOrThrow(com.seaweed.grandatlas.world.region.ThemeType.REGISTRY);
-        List<com.seaweed.grandatlas.core.theme.ThemeDef> defs = new ArrayList<>();
-        for (net.minecraft.resources.ResourceLocation id : block.list()) {
-            var t = registry.get(id);
-            if (t == null) GrandAtlas.LOG.warn("Grand Atlas themes for {}: no theme type {}", level.dimension().location(), id);
-            else defs.add(t.def(id.toString()));
-        }
-        var realms = com.seaweed.grandatlas.core.theme.RealmSpec.NONE;
-        if (block.realms().isPresent()) {
-            var rb = block.realms().get();
-            var realmTypes = level.registryAccess().registryOrThrow(com.seaweed.grandatlas.world.region.RealmType.REGISTRY);
-            List<com.seaweed.grandatlas.core.theme.RealmDef> rdefs = new ArrayList<>();
-            for (net.minecraft.resources.ResourceLocation id : rb.list()) {
-                var t = realmTypes.get(id);
-                if (t == null) GrandAtlas.LOG.warn("Grand Atlas realms for {}: no realm type {}", level.dimension().location(), id);
-                else rdefs.add(t.def(id.toString()));
-            }
-            realms = new com.seaweed.grandatlas.core.theme.RealmSpec(rdefs, rb.cell(), rb.chance(), rb.flagshipShare());
-            if (!realms.isEmpty()) GrandAtlas.LOG.info("Grand Atlas realms for {}: {} (one per {}-block square, chance {}, flagships {})",
-                    level.dimension().location(), rdefs.stream().map(com.seaweed.grandatlas.core.theme.RealmDef::id).toList(),
-                    (int) realms.cell(), realms.chance(), realms.flagshipShare());
-        }
-        var spec = new com.seaweed.grandatlas.core.theme.ThemeSpec(defs, block.cell(), block.chance()).withRealms(realms);
-        if (!defs.isEmpty()) GrandAtlas.LOG.info("Grand Atlas themes for {}: {} (one per {}-block square, chance {})", level.dimension().location(),
-                defs.stream().map(com.seaweed.grandatlas.core.theme.ThemeDef::id).toList(), (int) block.cell(), block.chance());
-        return spec;
-    }
 
     /** The floor in effect for a level, if it is one. */
     public static @Nullable FloorConfig of(ServerLevel level) {

@@ -59,34 +59,8 @@ public final class MacroField {
         return kinds;
     }
 
-    /**
-     * Something that places macros on purpose (a realm, docs/THEMES.md): its own sites, which no ordinary
-     * site may come near.
-     */
-    public interface Director {
-        /** Its site whose reach may include (x, z), or null. Its sites never overlap each other. */
-        MacroSite forced(double x, double z);
-
-        /** Whether an ordinary site at (x, z) reaching {@code reach} blocks would come near its ground. */
-        boolean blocks(double x, double z, double reach);
-    }
-
-    private Director director;
-
-    /** Sets the world's director, once, before any site is asked for. */
-    public void direct(Director d) {
-        this.director = d;
-    }
-
     /** Fills {@code out} if (x, z) is within some macro's reach; returns whether it is. */
     public boolean query(double x, double z, Hit out) {
-        if (director != null) {
-            MacroSite f = director.forced(x, z);
-            if (f != null) {
-                shape(f, x, z, out);
-                if (out.inside > -f.kind().reachBlocks(f)) return true;
-            }
-        }
         int cx = GradientNoise.floor(x / CELL), cz = GradientNoise.floor(z / CELL);
         for (int dz = -1; dz <= 1; dz++) {
             for (int dx = -1; dx <= 1; dx++) {
@@ -306,10 +280,6 @@ public final class MacroField {
             }
         }
         long siteSeed = GradientNoise.hash(seed, cx, 5, cz);
-        if (director != null) {
-            MacroSite probe = new MacroSite(kind, cx, cz, x, z, kind.radius(new MacroSite(kind, cx, cz, x, z, 0, centre, siteSeed)), centre, siteSeed);
-            if (director.blocks(x, z, probe.reachBlocks() + 2 * WARP)) return null;
-        }
         MacroSite draft = new MacroSite(kind, cx, cz, x, z, 0, centre, siteSeed);
         return new MacroSite(kind, cx, cz, x, z, kind.radius(draft), centre, siteSeed);
     }

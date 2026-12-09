@@ -39,60 +39,6 @@ public final class FinProbe {
             }
             return;
         }
-        if (args.length >= 2 && args[0].equals("regionsEndless")) {
-            // The test regions in an ordinary (endless) world: areas built on demand, in two orders;
-            // a PNG of the 4x4 areas round the origin. regionsEndless <png>
-            var spec = com.seaweed.grandatlas.core.region.TestRegions.spec();
-            var probe = com.seaweed.grandatlas.core.region.TestRegions.probe(core);
-            var w1 = new com.seaweed.grandatlas.core.region.RegionWorld(core.floor(), spec, 99, probe);
-            var w2 = new com.seaweed.grandatlas.core.region.RegionWorld(core.floor(), spec, 99, probe);
-            long t0 = System.nanoTime();
-            List<com.seaweed.grandatlas.core.region.RegionMap> maps = new ArrayList<>();
-            for (int j = -2; j < 2; j++) for (int i = -2; i < 2; i++) maps.add(w1.area(i, j));
-            double perArea = (System.nanoTime() - t0) / 1e6 / maps.size();
-            boolean same = true;
-            for (int j = 1; j >= -2; j--) for (int i = 1; i >= -2; i--) same &= w2.area(i, j).digest() == w1.area(i, j).digest();
-            int n = 0;
-            for (var m : maps) {
-                n += m.regions().size();
-                for (String note : m.notes()) System.out.println("  area " + m.areaI() + " " + m.areaJ() + ": " + note);
-            }
-            RegionPng.writeArea(core, maps, 0, 0, 2048, new File(args[1]));
-            System.out.printf("16 areas, %d regions, %.0f ms an area, same in reverse order %s%n", n, perArea, same);
-            var canyon = w1.nearest("test:canyon", 0, 0, 8192);
-            System.out.println("nearest test:canyon to 0 0: " + (canyon == null ? "none" : String.format("%.0f %.0f (id %d)", canyon.region().x(), canyon.region().z(), canyon.id())));
-            return;
-        }
-        if (args.length >= 2 && args[0].equals("regions")) {
-            // The test region map (core/region/TestRegions) on test floors: a PNG of the first, and over
-            // `seeds` floors how many guarantees found room. regions <png> [seeds]
-            int seeds = args.length >= 3 ? Integer.parseInt(args[2]) : 1;
-            int missing = 0, closest = 0, regionsTotal = 0;
-            long t0 = System.nanoTime();
-            for (int s = 0; s < seeds; s++) {
-                AtlasCore fc = new AtlasCore(1000 + s, com.seaweed.grandatlas.core.region.TestRegions.floor(s));
-                com.seaweed.grandatlas.core.region.RegionMap map = com.seaweed.grandatlas.core.region.TestRegions.build(fc);
-                regionsTotal += map.regions().size();
-                for (String note : map.notes()) {
-                    if (note.contains("found no room")) missing++;
-                    if (note.contains("closest fit")) closest++;
-                    if (seeds <= 3) System.out.println("  note: " + note);
-                }
-                if (s == 0) {
-                    RegionPng.write(fc, map, new File(args[1]));
-                    for (com.seaweed.grandatlas.core.region.Region r : map.regions()) {
-                        System.out.printf("  %s%s at %.0f %.0f, %.0f x %.0f%s%n", "  ".repeat(r.depth()), r.def().id(), r.x(), r.z(), 2 * r.a(), 2 * r.b(),
-                                r.closest() ? " (closest fit)" : "");
-                    }
-                    for (com.seaweed.grandatlas.core.region.RegionMap.Socket so : map.sockets()) {
-                        System.out.printf("  socket %s (%s) at %.0f %.0f in %s%n", so.name(), so.on(), so.x(), so.z(), map.get(so.region()).def().id());
-                    }
-                }
-            }
-            System.out.printf("%d floors, %d regions, guarantees with no room %d, by closest fit %d, %.1f s a floor%n", seeds, regionsTotal, missing, closest,
-                    (System.nanoTime() - t0) / 1e9 / seeds);
-            return;
-        }
         if (args.length >= 4 && args[0].equals("stack")) {
             // Solid and air bands down a square of columns (the ground with its 3D roughness, before caves):
             // finds floating shells over the surface. stack x z r

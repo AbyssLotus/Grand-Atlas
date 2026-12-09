@@ -47,27 +47,8 @@ public final class VolcanicWastes implements Landform {
         return 0.4 * smoothstep(-0.25, 0.1, c.temperature()) * (1 - smoothstep(0.2, 0.45, c.humidity()));
     }
 
-    /**
-     * Volcanoes placed on purpose (a realm's great volcano, docs/THEMES.md): the one whose centre is within
-     * its radius plus {@code margin} of (x, z), or null. No grid cone stands where one of these does.
-     */
-    public interface Heroes {
-        Volcano near(double x, double z, double margin);
-    }
-
-    private Heroes heroes;
-
-    /** Sets the world's placed volcanoes, once, before any cone is asked for. */
-    public void heroes(Heroes h) {
-        this.heroes = h;
-    }
-
     /** The volcano of the cell round (x, z) whose cone reaches it, or null. */
     public Volcano volcano(double x, double z) {
-        if (heroes != null) {
-            Volcano hero = heroes.near(x, z, 0);
-            if (hero != null) return hero;
-        }
         int ci = GradientNoise.floor(x / CELL), cj = GradientNoise.floor(z / CELL);
         Volcano best = null;
         double bestQ = 1;
@@ -75,7 +56,6 @@ public final class VolcanicWastes implements Landform {
             for (int i = ci - 1; i <= ci + 1; i++) {
                 Volcano v = cell(i, j);
                 if (v == null) continue;
-                if (heroes != null && heroes.near(v.x, v.z, v.radius) != null) continue; // a placed volcano stands here
                 double q = Math.hypot(x - v.x, z - v.z) / v.radius;
                 if (q < bestQ) {
                     bestQ = q;

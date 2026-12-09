@@ -58,7 +58,7 @@ public final class AtlasCommands {
                                                     com.seaweed.grandatlas.core.macro.MacroField.guestKinds().stream().map(k -> "composite_" + k),
                                                     java.util.Arrays.stream(MesoKind.values()).map(MesoKind::id),
                                                     com.seaweed.grandatlas.core.world.WorldField.ISLAND_SEAS.stream(),
-                                                    java.util.stream.Stream.of("karst", "swallet", "worm_bore", "mega_cavern", "underground_sea", "rift", "great_rift", "the_hollow", "great_geode", "titans_grave", "aurora_vault", "aurora_well", "worldroot", "titan_skull", "sky_isles", "plateau_edge", "plateau_waterfall"),
+                                                    java.util.stream.Stream.of("karst", "swallet", "worm_bore", "mega_cavern", "underground_sea", "rift", "great_rift", "the_hollow", "great_geode", "titans_grave", "aurora_vault", "aurora_well", "worldroot", "titan_skull", "sky_isles", "plateau_edge", "plateau_waterfall", "twin_peaks"),
                                                     com.seaweed.grandatlas.world.AtlasAssets.LOCATABLE.stream(),
                                                     com.seaweed.grandatlas.debug.CaveLocate.IDS.stream().sorted()).flatMap(s -> s), builder);
                                 })
@@ -200,6 +200,18 @@ public final class AtlasCommands {
             int distance = (int) Math.hypot(f.x() - pos.getX(), f.z() - pos.getZ());
             located(source, String.format("Nearest plateau waterfall: %d %d %d (%d blocks), the water at the brink, falling about %d blocks; the plateau's centre %d %d",
                     f.x(), f.y(), f.z(), distance, f.drop(), (int) f.site().x(), (int) f.site().z()));
+            return distance;
+        }
+        if (id.equals("twin_peaks")) {
+            double[] p = core.nearestTwinPeaks(pos.getX(), pos.getZ(), 8);
+            if (p == null) {
+                source.sendFailure(Component.literal("No twin peaks within ~25 km."));
+                return 0;
+            }
+            int distance = (int) Math.hypot(p[0] - pos.getX(), p[1] - pos.getZ());
+            int x = (int) p[0], z = (int) p[1];
+            located(source, String.format("Nearest twin peaks: %d %d %d (%d blocks), on the path through the cleft at the mountain's middle",
+                    x, (int) Math.ceil(core.column(x, z).height()) + 1, z, distance));
             return distance;
         }
         if (id.equals("sky_isles")) {

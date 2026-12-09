@@ -54,25 +54,6 @@ public final class ProvinceMosaic {
         double weight(Landform landform, WorldField.Point context);
     }
 
-    /**
-     * Something that lays out landforms on purpose over part of the world (a realm, docs/THEMES.md): for a
-     * province whose centre is (x, z) in cell (cx, cz) it may force a landform, or rule some out.
-     */
-    public interface Director {
-        /** The landform this province must be, or null to pick as usual. */
-        Landform force(ProvinceMosaic mosaic, int cx, int cz, double x, double z);
-
-        /** Whether the usual pick may choose {@code landform} here. */
-        boolean allows(Landform landform, double x, double z);
-    }
-
-    /** The world's director, or null; set once, before any province is resolved. */
-    private Director director;
-
-    public void direct(Director d) {
-        this.director = d;
-    }
-
     /** The cell whose province holds (x, z), without resolving any province. */
     public long cellOf(double x, double z) {
         double u = warpX(x, z), v = warpZ(x, z);
@@ -261,11 +242,6 @@ public final class ProvinceMosaic {
         if (self.context().isOcean()) {
             return ocean;
         }
-        double ux = centerX(cx, cz), uz = centerZ(cx, cz);
-        if (director != null) {
-            Landform forced = director.force(this, cx, cz, ux, uz);
-            if (forced != null) return forced;
-        }
         Landform[] higher = new Landform[8];
         int count = 0;
         for (int dz = -1; dz <= 1; dz++) {
@@ -280,7 +256,6 @@ public final class ProvinceMosaic {
         for (int i = 0; i < weights.length; i++) {
             Landform candidate = landforms.get(i);
             double w = weigher.weight(candidate, self.context());
-            if (w > 0 && director != null && !director.allows(candidate, ux, uz)) w = 0;
             for (int k = 0; k < count && w > 0; k++) {
                 w *= affinity(candidate, higher[k]);
             }

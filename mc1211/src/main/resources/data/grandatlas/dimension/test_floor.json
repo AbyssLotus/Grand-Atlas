@@ -15,25 +15,24 @@
           "falloff": 96
         },
         "theme": {
-          "biomes": ["#minecraft:is_forest", "minecraft:plains", "minecraft:meadow"],
-          "exclude": ["volcanic_wastes", "volcanic_chain"],
+          "biomes": [
+            "#minecraft:is_forest",
+            "minecraft:plains",
+            "minecraft:meadow"
+          ],
+          "exclude": [
+            "volcanic_wastes",
+            "volcanic_chain"
+          ],
           "oceans": false
         },
         "pads": [
-          {"x": 0, "z": 0, "radius": 48}
-        ],
-        "regions": {
-          "guaranteed": [
-            {"region": "grandatlas:test_town", "count": 1},
-            {"region": "grandatlas:test_canyon", "count": 1},
-            {"region": "grandatlas:test_mine", "count": 2}
-          ],
-          "fill": [
-            {"region": "grandatlas:test_grove_hollow", "weight": 3},
-            {"region": "grandatlas:test_ruin_field", "weight": 2}
-          ],
-          "density": 0.35
-        }
+          {
+            "x": 0,
+            "z": 0,
+            "radius": 48
+          }
+        ]
       }
     }
   }

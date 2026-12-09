@@ -62,7 +62,7 @@ public final class SetPieces {
     // Horizons, meant dozens of threads each holding up to 20,000 sites (950,000 bone and tree
     // capsules, 123 MB, in Create Atlas on a 16-core machine, measured 2026-11-24). A site is
     // finished before it is published and never changed after, so sharing it is safe.
-    private final java.util.concurrent.ConcurrentHashMap<Long, Site> sites = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Once<Site> sites = new Once<>("set piece site", SITE_CAP, x -> 1);
     /** Most sites kept, for all threads together: a few working sets' worth. */
     private static final int SITE_CAP = 30_000;
     // A small table of columns per thread, keyed on the low bits of x and z. 26.3 hands density
@@ -180,18 +180,30 @@ public final class SetPieces {
         // (mixed: the plain packed key's hash put many sites in the same buckets, which the table then
         // had to search as trees)
         long key = GradientNoise.mix(((long) kind << 58) ^ ((long) i << 29) ^ (j & 0x1FFFFFFFL));
-        Site s = sites.get(key);
-        if (s != null) return s;
         // Each kind checks every earlier kind round it for overlaps (and those theirs), so the working set
-        // is a few thousand sites; a small cache thrashes and rebuilds them without end.
-        if (sites.size() > SITE_CAP) sites.clear();
-        // Built whole before it is published: the overlap check only asks about earlier kinds, so
-        // building never needs this site from the map. Two threads may build the same site at once;
-        // both get the same answer (a site is a pure function of the seed and its cell), and the
-        // first one in is kept.
-        s = makeSite(kind, i, j);
-        Site had = sites.putIfAbsent(key, s);
-        return had != null ? had : s;
+        // is a few thousand sites; a small cache thrashes and rebuilds them without end. Built once and
+        // shared: the overlap check only asks about earlier kinds, so waiting on another thread can't loop.
+        return sites.get(key, () -> makeSite(kind, i, j));
+    }
+
+    /**
+     * The farthest any part of a set piece of each kind reaches from its centre, with room to spare
+     * (Hollow 1.25 x 740, geode 280 + 70, Titan 1400 / 2 + 260, vault 240 + 12, root 250 + 20,
+     * peaks 450 + 10). Lets a site that can't reach a box be skipped without building it: every
+     * mega-cavern asks whether set pieces crowd it, and building every site round each one to
+     * answer took 30-40 s after a long teleport (2026-12-09). The answers are the same.
+     */
+    private static final double[] MAX_HALF = {0, 950, 360, 980, 270, 290, 480};
+    private static volatile boolean boundsBroken;
+
+    /** Whether site (kind, i, j) could be there and reach the box, worked out without building it. */
+    private boolean mayReach(int kind, int i, int j, double x0, double z0, double x1, double z1) {
+        if (boundsBroken) return true;
+        long h = GradientNoise.hash(GradientNoise.fork(seed, kind), i, j);
+        if (unit(h, 0) > 0.5) return false; // as makeSite: no site in this cell
+        double cell = cellOf(kind), m = MAX_HALF[kind];
+        double x = (i + 0.3 + 0.4 * unit(h, 1)) * cell, z = (j + 0.3 + 0.4 * unit(h, 2)) * cell;
+        return x + m > x0 && x - m < x1 && z + m > z0 && z - m < z1;
     }
 
     private Site makeSite(int kind, int i, int j) {
@@ -222,11 +234,15 @@ public final class SetPieces {
                 int ci = GradientNoise.floor(s.x / oc), cj = GradientNoise.floor(s.z / oc);
                 for (int dj = -1; dj <= 1 && s.present; dj++) {
                     for (int di = -1; di <= 1 && s.present; di++) {
+                        if (!mayReach(other, ci + di, cj + dj, s.minX - 80, s.minZ - 80, s.maxX + 80, s.maxZ + 80)) continue;
                         Site o = site(other, ci + di, cj + dj);
                         if (o.present && s.maxX + 80 > o.minX && s.minX - 80 < o.maxX && s.maxZ + 80 > o.minZ && s.minZ - 80 < o.maxZ) s.present = false;
                     }
                 }
             }
+        }
+        if (s.present && (s.minX < s.x - MAX_HALF[kind] || s.maxX > s.x + MAX_HALF[kind] || s.minZ < s.z - MAX_HALF[kind] || s.maxZ > s.z + MAX_HALF[kind])) {
+            boundsBroken = true; // MAX_HALF is out of date: stop trusting it (and fix it)
         }
         // A Floorbound floor (core/Floor): wholly on the floor, clear of its rim, underside and pads.
         Floor floor = core.floor();
@@ -1644,6 +1660,7 @@ public final class SetPieces {
             int ci = GradientNoise.floor(x / cell), cj = GradientNoise.floor(z / cell);
             for (int dj = -1; dj <= 1; dj++) {
                 for (int di = -1; di <= 1; di++) {
+                    if (!mayReach(kind, ci + di, cj + dj, x - reach, z - reach, x + reach, z + reach)) continue;
                     Site s = site(kind, ci + di, cj + dj);
                     if (!s.present) continue;
                     if (x + reach > s.minX && x - reach < s.maxX && z + reach > s.minZ && z - reach < s.maxZ) return true;

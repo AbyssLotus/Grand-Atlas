@@ -41,10 +41,8 @@ public final class CommandCheck {
         Vec3 at = Vec3.atBottomCenterOf(level.getSharedSpawnPos());
         var dispatcher = server.getCommands().getDispatcher();
         int ok = 0, empty = 0, failed = 0;
-        List<String> commands = new ArrayList<>(List.of("grandatlas where", "grandatlas seed",
-                "grandatlas region here", "grandatlas region list", "grandatlas region map",
-                "grandatlas theme here", "grandatlas theme list", "grandatlas realm here", "grandatlas realm list", "grandatlas realm sites"));
-        for (String prefix : List.of("grandatlas locate ", "grandatlas region locate ", "grandatlas theme locate ", "grandatlas realm locate ")) {
+        List<String> commands = new ArrayList<>(List.of("grandatlas where", "grandatlas seed"));
+        for (String prefix : List.of("grandatlas locate ")) {
             ParseResults<CommandSourceStack> parse = dispatcher.parse(prefix, source(server, level, at, new Capture()));
             List<String> ids = new ArrayList<>();
             try {
@@ -60,8 +58,6 @@ public final class CommandCheck {
             }
             for (String id : ids) commands.add(prefix + id);
         }
-        // The realm commands again from the nearest Crownlands' heart, where here and sites have something to say.
-        double[] crown = null;
         for (String c : commands) {
             Capture cap = new Capture();
             long t0 = System.nanoTime();
@@ -80,25 +76,6 @@ public final class CommandCheck {
             else if (said.isEmpty()) empty++;
             else ok++;
             out.append(String.format("%-5s %5.1f s  /%s%n        %s%n", verdict, secs, c, error != null ? error : said));
-            if (c.equals("grandatlas realm locate grandatlas:crownlands")) {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("centred (-?\\d+) (-?\\d+)").matcher(said);
-                if (m.find()) crown = new double[] {Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))};
-            }
-        }
-        if (crown != null) {
-            Vec3 heart = new Vec3(crown[0], 200, crown[1]);
-            for (String c : List.of("grandatlas realm here", "grandatlas realm sites", "grandatlas theme here", "grandatlas where")) {
-                Capture cap = new Capture();
-                try {
-                    int r = dispatcher.execute(c, source(server, level, heart, cap));
-                    out.append(String.format("%-5s at the Crownlands' heart  /%s%n        %s%n", r > 0 ? "ok" : "none", c, String.join(" / ", cap.lines)));
-                } catch (Exception e) {
-                    failed++;
-                    out.append("FAIL at the Crownlands' heart /").append(c).append(": ").append(e).append('\n');
-                }
-            }
-        } else {
-            out.append("(no Crownlands found to run the realm commands in; realm locate's output didn't name a centre)\n");
         }
         out.append(String.format("%nNot run (they build in the world or need a player): watertest, domus, show <layer>, survey caves, mobcheck%n"));
         out.append(String.format("%d commands answered, %d silent, %d failed%n", ok, empty, failed));

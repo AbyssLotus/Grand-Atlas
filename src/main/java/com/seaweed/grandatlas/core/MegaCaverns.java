@@ -34,7 +34,9 @@ public final class MegaCaverns {
     private final AtlasCore core;
     private final long seed;
     private final ThreadLocal<Slots> slots = ThreadLocal.withInitial(Slots::new);
-    private final ThreadLocal<java.util.HashMap<Long, Site>> sites = ThreadLocal.withInitial(java.util.HashMap::new);
+    /** Shared by every thread (it was one cache per thread, so a dozen threads each sited every cavern,
+     * set piece checks and all, after a teleport: the Shark pack freezes, 2026-12-09). */
+    private final Once<Site> sites = new Once<>("mega-cavern site", 4096, x -> 1);
 
     MegaCaverns(AtlasCore core, long seed) {
         this.core = core;
@@ -71,13 +73,13 @@ public final class MegaCaverns {
     }
 
     Site site(int i, int j) {
-        java.util.HashMap<Long, Site> cache = sites.get();
         long key = ((long) i << 32) ^ (j & 0xFFFFFFFFL);
-        Site s = cache.get(key);
-        if (s != null) return s;
-        if (cache.size() > 512) cache.clear();
-        s = new Site();
-        cache.put(key, s);
+        // A thread asking again for the cavern it is siting gets an empty one, as it always did.
+        return sites.get(key, () -> makeSite(i, j), Site::new);
+    }
+
+    private Site makeSite(int i, int j) {
+        Site s = new Site();
         long h = GradientNoise.hash(seed, i, j);
         if (unit(h, 0) > CHANCE) return s;
         s.h = h;

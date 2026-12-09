@@ -88,59 +88,26 @@ public final class RiverLook {
     }
 
     /**
-     * The T2 realms (docs/THEMES.md; system property grandatlas.realmLook): the realm of each kind nearest the
-     * origin, and a view of each of its parts from the side facing the realm's heart (screenshots look_realm_*.png).
+     * The nearest twin peaks (core/TwinPeakSites; system property grandatlas.twinPeakLook) to the river origin,
+     * seen from the four sides and from high over the cleft (screenshots look_twin_peaks_*.png).
      */
-    private static void realmViews(AtlasCore core) {
-        var themes = core == null ? null : core.world().themes();
-        var rf = themes == null ? null : themes.realms();
-        if (rf == null || rf.isEmpty()) {
-            GrandAtlas.LOG.info("[realm look] no realms in this world");
+    private static void twinPeakViews(AtlasCore core, double ox, double oz) {
+        double[] p = core == null ? null : core.nearestTwinPeaks(ox, oz, 6);
+        if (p == null) {
+            GrandAtlas.LOG.info("[twin peak look] none near {} {}", (int) ox, (int) oz);
             return;
         }
-        for (String kind : new String[] {"crownlands", "ashen_reach", "glass_waste", "fey_hollow"}) {
-            com.seaweed.grandatlas.core.theme.RealmField.Realm best = null;
-            double bd = Double.MAX_VALUE;
-            for (int j = -6; j <= 6; j++) for (int i = -6; i <= 6; i++) {
-                var r = rf.cell(i, j);
-                if (r == null || !r.def().id().endsWith(kind)) continue;
-                double d = Math.hypot(r.x(), r.z());
-                if (d < bd) {
-                    bd = d;
-                    best = r;
-                }
-            }
-            if (best == null) {
-                GrandAtlas.LOG.info("[realm look] no {} near the origin", kind);
-                continue;
-            }
-            GrandAtlas.LOG.info("[realm look] {} at {} {}, {} km", kind, (int) best.x(), (int) best.z(), String.format("%.1f", 2 * best.radius() / 1000));
-            for (var p : best.parts()) {
-                if (p.copy() > 0) continue;
-                String t = p.def().terrain();
-                double dx = best.x() - p.x(), dz = best.z() - p.z(), l = Math.hypot(dx, dz);
-                double ux = l < 50 ? 0 : dx / l, uz = l < 50 ? 1 : dz / l; // from the realm's heart side
-                // From outside the part's (warped) edge, so a landform's biome fog (volcanic ash) or a plateau's
-                // own ground isn't round the camera; distance ones are drawn by Distant Horizons.
-                boolean big = t.startsWith("landform:") || t.startsWith("macro:");
-                // Capped, so Distant Horizons has drawn the subject in the time at a view.
-                double back = Math.min(big ? 1.45 * p.r() + 120 : Math.max(220, 1.25 * p.r() + 100), 950);
-                double vx = p.x() + ux * back, vz = p.z() + uz * back;
-                double tx = p.x(), tz = p.z();
-                double rise = t.contains("volcan") || t.contains("megarange") || t.contains("plateau") || t.contains("misty") ? 150
-                        : t.contains("peaks") ? 160 : t.contains("spire") ? 110 : t.contains("valley") || t.contains("ring") ? 60 : 0;
-                double mid = Math.max(ground(core, (vx + tx) / 2, (vz + tz) / 2), ground(core, vx * 0.75 + tx * 0.25, vz * 0.75 + tz * 0.25));
-                double vy = Math.min(1000, Math.max(ground(core, vx, vz) + 60, mid + 40) + (big ? 60 : 30));
-                double ty = ground(core, tx, tz) + rise;
-                float yaw = (float) Math.toDegrees(Math.atan2(-(tx - vx), tz - vz));
-                float pitch = (float) -Math.toDegrees(Math.atan2(ty - vy, Math.hypot(tx - vx, tz - vz)));
-                GrandAtlas.LOG.info("[realm look] {} {} ({}) at {} {}, view from {} {} {}", kind, p.def().id(), t, (int) p.x(), (int) p.z(),
-                        (int) vx, (int) vy, (int) vz);
-                String only = System.getProperty("grandatlas.realmOnly", "");
-                if (!only.isBlank() && !java.util.Arrays.asList(only.split(",")).contains(kind + "_" + p.def().id())) continue;
-                VIEWS.add(new Object[] {"look_realm_" + kind + "_" + p.def().id(), vx, vy, vz, yaw, pitch});
-            }
+        GrandAtlas.LOG.info("[twin peak look] at {} {}", (int) p[0], (int) p[1]);
+        double ty = ground(core, p[0], p[1]) + 180;
+        String[] sides = {"s", "w", "n", "e"};
+        for (int k = 0; k < 4; k++) {
+            double a = k * Math.PI / 2, vx = p[0] - Math.sin(a) * 950, vz = p[1] + Math.cos(a) * 950;
+            double vy = Math.min(1000, Math.max(ground(core, vx, vz) + 60, ty - 40));
+            float yaw = (float) Math.toDegrees(Math.atan2(-(p[0] - vx), p[1] - vz));
+            float pitch = (float) -Math.toDegrees(Math.atan2(ty - vy, Math.hypot(p[0] - vx, p[1] - vz)));
+            VIEWS.add(new Object[] {"look_twin_peaks_" + sides[k], vx, vy, vz, yaw, pitch});
         }
+        VIEWS.add(new Object[] {"look_twin_peaks_top", p[0] + 0.5, Math.min(1000, ty + 420), p[1] + 0.5, 0f, 90f});
     }
 
     private static boolean wet(ColumnSample c) {
@@ -148,8 +115,8 @@ public final class RiverLook {
     }
 
     private static void find(MinecraftServer server) {
-        if (Boolean.getBoolean("grandatlas.realmLook")) {
-            realmViews(CoreHandle.coreOf(server.overworld()));
+        if (Boolean.getBoolean("grandatlas.twinPeakLook")) {
+            twinPeakViews(CoreHandle.coreOf(server.overworld()), Integer.getInteger("grandatlas.riverX", 0), Integer.getInteger("grandatlas.riverZ", 0));
             if (!VIEWS.isEmpty()) {
                 VIEWS.add(0, VIEWS.get(0).clone());
                 VIEWS.get(0)[0] = "warmup";
@@ -262,26 +229,6 @@ public final class RiverLook {
         var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(Integer.getInteger("grandatlas.riverX", 0), 0, Integer.getInteger("grandatlas.riverZ", 0));
         for (String id : ids.split(",")) {
-            if (id.trim().startsWith("region/")) {
-                // A region type (docs/REGIONS.md): the nearest one, looked at from the south-west, close and high.
-                var type = net.minecraft.resources.ResourceLocation.parse(id.trim().substring(7));
-                var found = com.seaweed.grandatlas.api.GrandAtlasRegions.nearest(level, type, origin);
-                if (found.isEmpty()) {
-                    GrandAtlas.LOG.info("[river look] no region {} near {}", type, origin);
-                    continue;
-                }
-                var r = found.get();
-                AtlasCore core = CoreHandle.coreOf(level);
-                double gy = core == null ? 100 : core.column((int) r.centerX(), (int) r.centerZ()).height();
-                double back = Math.max(14, r.length() * 0.9);
-                String name = type.getPath();
-                GrandAtlas.LOG.info("[river look] region {} at {} {} (ground {}, {} x {})", type, (int) r.centerX(), (int) r.centerZ(),
-                        String.format("%.1f", gy), (int) r.length(), (int) r.width());
-                // Straight down from well above the trees, then a steep look from the south.
-                VIEWS.add(new Object[] {"look_region_" + name, r.centerX() + 0.5, gy + 28 + r.length() * 0.9, r.centerZ() + 0.5, 0f, 90f});
-                VIEWS.add(new Object[] {"look_region_" + name + "_side", r.centerX() + 0.5, gy + 22 + r.length() * 0.3, r.centerZ() + 14 + r.length() * 0.5, 180f, 52f});
-                continue;
-            }
             var holder = registry.getHolder(net.minecraft.resources.ResourceLocation.parse(id.trim()));
             if (holder.isEmpty()) {
                 GrandAtlas.LOG.info("[river look] no structure {}", id);

@@ -1,5 +1,0 @@
-{
-  "size": [50, 90],
-  "land": { "min_height": 80, "water": "avoid", "slope": [0.15, 4] },
-  "sockets": [ { "name": "mine_mouth" } ]
-}

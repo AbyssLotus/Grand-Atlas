@@ -52,14 +52,6 @@ That fixes "overhangs everywhere" in one go. The ones below then add their own s
 - **Terrace falls and travertine:** lips that overhang the pools, a hollow behind each step.
 - **Basalt columns:** an undercut foot.
 
-## Realm shapes (T2)
-
-- **Hidden valley:** an overhung way in, and walls that close over it.
-- **Pass:** a gorge that narrows above you.
-- **Mesa, spire knoll:** caprock and necks.
-- **Crown hill:** cliffs under the castle.
-- **Lake:** undercut shore cliffs.
-
 ## Rules learned on the twin peaks
 
 - Keep pack trees and rocks off sculpted columns (`AtlasAssets.clear`).

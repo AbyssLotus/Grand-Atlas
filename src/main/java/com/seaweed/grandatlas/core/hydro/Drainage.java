@@ -82,30 +82,6 @@ public final class Drainage {
     /** A lake the terrain holds (a plateau's, up to ~220 blocks out) floods out to 30 cells (240 blocks). */
     private static final int SEED_RADIUS = 30;
 
-    /** A realm's lakes (core/RealmTerrain), which the network must make room for. */
-    public interface RealmLakes {
-        /** How many lake cells out a held lake seeded at (x, z) floods (0: as a plateau's): past the realm lake's bowl. */
-        int cells(double x, double z);
-
-        /** On or round a realm lake's bowl: no fjord trough may run here (it would slice the lake out). */
-        boolean guarded(double x, double z);
-
-        /** How far to lower the routing height at (x, z): a funnel into a realm lake, so the rivers round it run into it, not across it. */
-        double funnel(double x, double z);
-    }
-
-    private RealmLakes realmLakes;
-
-    /** Called once, before anything is asked of the network (AtlasCore). */
-    public void realmLakes(RealmLakes lakes) {
-        this.realmLakes = lakes;
-    }
-
-    private boolean realmLakeGuards(int i, int j) {
-        if (realmLakes == null) return false;
-        double[] p = position(i, j);
-        return realmLakes.guarded(p[0], p[1]);
-    }
     private static final long UNKNOWN = Long.MIN_VALUE;
     private static final Object NO_LAKE = new Object();
 
@@ -299,7 +275,7 @@ public final class Drainage {
                 // blocks of relief across the node's samples (about 50 blocks across).
                 double flat = 1 - smoothstep(3, 10, top - best.height());
                 double trough = flat * TROUGH * Math.min(1, Math.abs(Fractal.fbm(troughs, bx / 900.0, bz / 900.0, 2)) * 3);
-                n.q[k] = (float) (best.height() + PULL * coast.at(bx, bz) + trough - (realmLakes == null ? 0 : realmLakes.funnel(bx, bz)));
+                n.q[k] = (float) (best.height() + PULL * coast.at(bx, bz) + trough);
             }
         }
         return n;
@@ -588,7 +564,7 @@ public final class Drainage {
         if (known != null) return known;
         boolean f = false;
         int steps = toOcean(i, j);
-        if (steps >= 0 && steps < 26 && !realmLakeGuards(i, j)) {
+        if (steps >= 0 && steps < 26) {
             // A head itself, or downstream of one: the trough runs on to the sea.
             f = fjordHead(i, j);
             for (int e = 0; e < 8 && !f; e++) {
@@ -633,14 +609,6 @@ public final class Drainage {
             // A sizeable river's valley only: a glacier carved it, and when streams were made commoner
             // (2026-11-30) every new little stream near a cold coast became a fjord, a comb of them.
             if (catchment(memo(i, j)) < FJORD_FLOW) return false;
-            // Nor one whose trough would run down through a realm's lake (its bowl stands over the sea).
-            for (int ci = i, cj = j, k = 0; k < 26; k++) {
-                if (realmLakeGuards(ci, cj)) return false;
-                byte d = downOf(ci, cj);
-                if (d == OCEAN || d == SINK) break;
-                ci += DX[d];
-                cj += DZ[d];
-            }
             double x = n.x[at], z = n.z[at];
             ColumnSample c = terrain.sample(x, z);
             // A drowned valley: its floor near the sea already, not up on a plateau or massif (a trough
@@ -1677,9 +1645,7 @@ public final class Drainage {
     }
 
     private int heldReach(int i, int j) {
-        if (realmLakes == null) return SEED_RADIUS;
-        double[] p = position(i, j);
-        return Math.max(SEED_RADIUS, Math.min(60, realmLakes.cells(p[0], p[1])));
+        return SEED_RADIUS;
     }
 
     public static boolean DEBUG_LAKE = false;
@@ -1771,14 +1737,11 @@ public final class Drainage {
      */
     private boolean foreignRiver(int i, int j, Lake lake, Set<Long> basin) {
         int reach = (int) Math.ceil(lake.size * LAKE_CELL / 2.0 / STEP) + 1;
-        boolean realm = realmLakeGuards(i, j); // a realm's lake: its many seeded nodes are one lake
         for (int dj = -reach; dj <= reach; dj++) {
             for (int di = -reach; di <= reach; di++) {
                 int oi = i + di, oj = j + dj;
                 if (basin.contains(key(oi, oj)) || downOf(oi, oj) < 0 || catchment(memo(oi, oj)) < SOURCE) continue;
                 if (!lowland(oi, oj) && level(memo(oi, oj)) >= lake.level + 1) continue; // over the lake: it can't undercut it
-                double[] own = position(oi, oj);
-                if (realm && lake.field(own[0], own[1]) > 0.5) continue; // under the lake's own water (another node of a big lake): drowned, not alongside
                 for (double[] pt : course(oi, oj).p()) {
                     if (lake.near(pt[0], pt[1]) > 0.34) { // within two cells of the lake
                         if (DEBUG_LAKE) System.err.printf("  foreign: node %d %d (t %.1f, level %.1f, lowland %b) passes %.0f %.0f%n", oi, oj,

@@ -61,8 +61,8 @@ public class GrandAtlasClient {
         if (Boolean.getBoolean("grandatlas.riverLook")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
                     e -> com.seaweed.grandatlas.client.RiverLook.tick());
-            if (Boolean.getBoolean("grandatlas.realmLook")) {
-                // Realm views look across kilometres: push the fog back (volcanic ash would hide everything).
+            if (Boolean.getBoolean("grandatlas.twinPeakLook")) {
+                // Twin peak views look across a kilometre: push the fog back.
                 net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class, e -> {
                     e.setNearPlaneDistance(1500f);
                     e.setFarPlaneDistance(4000f);

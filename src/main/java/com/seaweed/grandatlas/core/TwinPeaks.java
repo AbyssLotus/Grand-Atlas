@@ -3,13 +3,13 @@ package com.seaweed.grandatlas.core;
 import static com.seaweed.grandatlas.core.Maths.smoothstep;
 
 import com.seaweed.grandatlas.core.noise.GradientNoise;
-import com.seaweed.grandatlas.core.theme.RealmField;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A realm's twin peaks ({@code shape:twin_peaks}): one mountain, a broad pyramid, split at its summit
- * by a cleft that runs down to a path through its foot (the user's marked-up references, 2026-12-07).
+ * Twin peaks: one mountain, a broad pyramid, split at its summit by a cleft that runs down to a path
+ * through its foot (the user's marked-up references, 2026-12-07). A meso site of its own, placed by
+ * {@link TwinPeakSites} on a grid apart from the other meso sites, so it may stand over one of them.
  *
  * <ul>
  *   <li>The outline is smooth: one peak whose top the cleft splits, so the lips either side are the
@@ -23,21 +23,25 @@ import java.util.List;
  *   <li>Low, rounded rocky hills to either side.</li>
  * </ul>
  *
- * The cleft runs along the line toward the realm's heart, so from there the sky shows through it.
+ * The cleft runs along {@code facing}, toward the lowest ground round the mountain, so the way in is
+ * from the open side and the sky shows through it from there.
  */
 final class TwinPeaks {
+    /** How far out from the centre, over the radius, anything of it reaches (the side hills, at most ~1.45). */
+    static final double REACH = 1.5;
+
     private final double px, pz, pr, cx, cz, len, depth, peak;
     private final long s;
     private final double[] levels;
 
-    TwinPeaks(RealmField.Realm r, RealmField.Placed p) {
-        px = p.x();
-        pz = p.z();
-        pr = p.r();
-        s = p.seed();
-        double toward = Math.atan2(r.z() - p.z(), r.x() - p.x());
-        cx = Math.cos(toward);
-        cz = Math.sin(toward);
+    /** Centred on (x, z), radius {@code r}, its cleft along the angle {@code facing} (radians, atan2 order: z over x). */
+    TwinPeaks(double x, double z, double r, long seed, double facing) {
+        px = x;
+        pz = z;
+        pr = r;
+        s = seed;
+        cx = Math.cos(facing);
+        cz = Math.sin(facing);
         len = 0.8 * pr;
         depth = 0.5 * pr;
         peak = 370 + 30 * unit(1);
@@ -48,6 +52,24 @@ final class TwinPeaks {
             y += 46 + 26 * unit(3 + k);
         }
         levels = ls.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    double x() {
+        return px;
+    }
+
+    double z() {
+        return pz;
+    }
+
+    double radius() {
+        return pr;
+    }
+
+    /** Whether anything of it can reach (x, z). */
+    boolean reaches(double x, double z) {
+        double dx = x - px, dz = z - pz, rr = REACH * pr;
+        return dx * dx + dz * dz < rr * rr;
     }
 
     // ---- the heightmap ----
@@ -82,6 +104,13 @@ final class TwinPeaks {
         double ox = x - px, oz = z - pz;
         double u = -ox * cz + oz * cx, v = ox * cx + oz * cz;
         return body(x, z, u, v) > 6;
+    }
+
+    /** On (or a couple of blocks from) the crack open to the sky over the cleft: sheer on purpose. */
+    boolean atCrack(double x, double z) {
+        double ox = x - px, oz = z - pz;
+        double u = -ox * cz + oz * cx, v = ox * cx + oz * cz;
+        return body(x, z, u, v) > 0 && Math.abs(u - line(v)) < slotHalf(v) + 2;
     }
 
     /** The smooth mountain over the ground: a pyramid whose top is on the cleft, with shoulders lower down. */

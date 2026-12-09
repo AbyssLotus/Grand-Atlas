@@ -98,8 +98,8 @@ public final class AtlasCore {
     private final WorldField world;
     private final ProvinceMosaic mosaic;
     private final MacroField macros;
-    /** The realms' ground (docs/THEMES.md, T2), or null in a world without realms. */
-    private final RealmTerrain realmTerrain;
+    /** The twin peaks (a meso site on a grid of its own, core/TwinPeakSites). */
+    private final TwinPeakSites twinPeaks;
     private final Caves grandCaves;
     private final Passages passages;
     private final MegaCaverns megaCaverns;
@@ -136,7 +136,7 @@ public final class AtlasCore {
         this.floor = new Floor(spec, seed);
         this.noVolcanoes = spec.excludes("volcanic_chain");
         // No sea: continentalness kept past the coast band, so there's no coast model either.
-        world = new WorldField(seed, spec.oceans() ? Double.NaN : COAST_BAND + 0.02, spec.themes());
+        world = new WorldField(seed, spec.oceans() ? Double.NaN : COAST_BAND + 0.02);
         ocean = new Ordinary.Ocean();
         Landform lowlands = new Ordinary.Lowlands(seed);
         DuneSea dunes = new DuneSea(seed);
@@ -166,20 +166,7 @@ public final class AtlasCore {
                 new SpireCrown(seed), new CoiledPeak(seed), new SunderedLand(seed), new SkyPillar(seed));
         if (!spec.exclude().isEmpty()) macroKinds = macroKinds.stream().filter(m -> !spec.excludes(m.id())).toList();
         macros = new MacroField(GradientNoise.fork(seed, 60), world, macroKinds);
-        var realmField = world.themes() == null ? null : world.themes().realms();
-        if (realmField != null && !realmField.isEmpty()) {
-            realmTerrain = new RealmTerrain(realmField, world, landforms, macroKinds, (px, pz) -> sampleBase(px, pz).height());
-            mosaic.direct(realmTerrain);
-            macros.direct(realmTerrain);
-            volcanicWastes.heroes(realmTerrain);
-            realmTerrain.sites(new RealmSites(realmField, (px, pz) -> sampleBase(px, pz).height(), (px, pz) -> {
-                ColumnSample c = sampleBase(px, pz);
-                // Ordinary ground: no 3D carve, wind-cut rock or plateau wall would leave a pad level.
-                return Double.isNaN(c.water()) && c.height() > SEA_LEVEL + 2 && c.sculpt() == null && c.rock() <= 0 && c.wall() == null;
-            }));
-        } else {
-            realmTerrain = null;
-        }
+        twinPeaks = new TwinPeakSites(GradientNoise.fork(seed, 95), world, this::sampleBase);
         for (Macro kind : macros.kinds()) {
             subMosaics.put(kind, subMosaic(kind));
             innerTerrains.put(kind, (px, pz, out) -> innerTerrain(kind, px, pz, out));
@@ -191,25 +178,6 @@ public final class AtlasCore {
         setPieces = new SetPieces(this, GradientNoise.fork(seed, 700));
         skyIsles = new SkyIsles(this, GradientNoise.fork(seed, 800));
         drainage = new Drainage(GradientNoise.fork(seed, 80), world, this::sampleBase);
-        if (realmTerrain != null) {
-            RealmTerrain rt = realmTerrain;
-            drainage.realmLakes(new Drainage.RealmLakes() { // a realm's lake floods further than a plateau's, and no fjord cuts it
-                @Override
-                public int cells(double px, double pz) {
-                    return rt.lakeReach(px, pz);
-                }
-
-                @Override
-                public boolean guarded(double px, double pz) {
-                    return rt.lakeGuarded(px, pz);
-                }
-
-                @Override
-                public double funnel(double px, double pz) {
-                    return rt.lakeFunnel(px, pz);
-                }
-            });
-        }
         features = new Features(GradientNoise.fork(seed, 90), this::sampleBase, drainage);
         karst = new Karst(this, GradientNoise.fork(seed, 900));
         drainage.sinks = karst::dry; // sinking streams (core/Karst)
@@ -364,9 +332,13 @@ public final class AtlasCore {
         return true;
     }
 
-    /** The realms' landmark sites and view lanes (T2 phase 3), or null in a world without realms. */
-    public RealmSites realmSites() {
-        return realmTerrain == null ? null : realmTerrain.sites();
+    /** The centre of the nearest twin peaks to (x, z) within {@code rings} of their 3072-block squares, or null. */
+    public double[] nearestTwinPeaks(double x, double z, int rings) {
+        return twinPeaks.nearest(x, z, rings);
+    }
+
+    TwinPeakSites twinPeaks() {
+        return twinPeaks;
     }
 
     /** Cached column lookup; use this from hot paths. */
@@ -621,15 +593,13 @@ public final class AtlasCore {
                 relief = s.relief;
             }
         }
+        // Twin peaks: a mountain of its own over whatever is here, its cleft and undercuts carved in 3D.
         Sculpt sculpt = null;
-        if (realmTerrain != null) {
+        TwinPeaks peaks = cont < -0.02 ? null : twinPeaks.at(x, z);
+        if (peaks != null) {
             double pre = height;
-            height = realmTerrain.shape(x, z, height, wp.datum(), cont);
-            if (rivers) sculpt = realmTerrain.sculpt(x, z, pre, cont);
-            if (!rivers && Double.isNaN(water)) {
-                double held = realmTerrain.lake(x, z); // a realm's lake: the drainage takes it over
-                if (held > height) water = held;
-            }
+            height += peaks.lift(x, z);
+            if (rivers) sculpt = peaks.sculpt(x, z, pre);
         }
         height = clamp(capPeaks(height), TERRAIN_FLOOR + 16, PEAK_CAP);
 
@@ -687,9 +657,6 @@ public final class AtlasCore {
                 flowZ = carve.flowZ;
                 spill = carve.spill;
             }
-            // A realm landmark's pad keeps its level where a valley passing by cut it (T2 phase 3); a river
-            // through the pad keeps its channel.
-            if (realmTerrain != null && realmTerrain.sites() != null && Double.isNaN(water)) height = realmTerrain.sites().hold(x, z, height);
         }
         if (site != null) {
             // What is cut into the ground (ponds, sinkholes, cenotes), after the rivers it keeps clear of.
@@ -701,26 +668,6 @@ public final class AtlasCore {
                 microWater = true;
             }
             if (fc.near) {
-                nearWater = true;
-                rough = 0;
-                rock = 0;
-            }
-        }
-        if (rivers && realmTerrain != null && !nearWater && cont > -0.02) {
-            // A realm marsh's pools, on its flat ground clear of the rivers.
-            double[] pool = realmTerrain.marshPool(x, z, height);
-            if (pool != null) {
-                // Its shore must hold: no river valley cutting the ground round it under the water.
-                Drainage.Carve probe = new Drainage.Carve();
-                for (int k = 0; k < 4 && pool != null; k++) {
-                    double nx = x + (k == 0 ? 2 : k == 1 ? -2 : 0), nz = z + (k == 2 ? 2 : k == 3 ? -2 : 0);
-                    if (drainage.carve(nx, nz, sampleBase(nx, nz).height(), probe) < pool[1] + 0.1 || probe.near) pool = null;
-                }
-            }
-            if (pool != null) {
-                height = pool[0];
-                water = pool[1];
-                microWater = true;
                 nearWater = true;
                 rough = 0;
                 rock = 0;
@@ -889,7 +836,8 @@ public final class AtlasCore {
                 biome = BiomeKind.WARM_OCEAN; // for the water's colour: a cenote's clear turquoise
             }
         }
-        if (realmTerrain != null && rivers) biome = realmTerrain.biome(x, z, biome, cont);
+        // Bare rock and grassy ledges on the twin peaks, not forest: woods would hide the strata and fill the cleft.
+        if (rivers && peaks != null && Double.isNaN(water) && peaks.onMountain(x, z)) biome = BiomeKind.MEADOW;
         return new ColumnSample(height, frame.datum(), relief, cont, t, w, mountain, erosion, weirdness, rough,
                 macro, macroZone, inside, landform, zone, transition, cellX, cellZ, biome,
                 Math.max(0, rock), rockInside, rockSize, water, nearWater, flowX, flowZ, spill, uncut, site, feature, wall, shore, sculpt);

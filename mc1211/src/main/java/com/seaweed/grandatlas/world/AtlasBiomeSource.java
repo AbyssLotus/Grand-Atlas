@@ -40,7 +40,7 @@ public final class AtlasBiomeSource extends BiomeSource {
      * Grand Atlas's biome source behind {@code source}, or null: the source itself, or the one another mod has
      * wrapped (Lithostitched's {@code lithostitched:injector}, in packs that inject biomes, keeps ours as its
      * delegate). Checking the generator's source by type alone missed every wrapped world: in the Shark pack
-     * themes, realms, regions and the biome-mod blend were all silently off (2026-12-09).
+     * the biome-mod blend was silently off (2026-12-09).
      */
     public static @org.jetbrains.annotations.Nullable AtlasBiomeSource unwrap(@org.jetbrains.annotations.Nullable BiomeSource source) {
         for (int depth = 0; source != null && depth < 6; depth++) {
@@ -109,7 +109,6 @@ public final class AtlasBiomeSource extends BiomeSource {
     public static final MapCodec<AtlasBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).optionalFieldOf("biomes", DEFAULT_TABLE).forGetter(s -> s.ids),
             FloorConfig.CODEC.optionalFieldOf("floor").forGetter(s -> s.floor),
-            com.seaweed.grandatlas.api.FloorRegions.CODEC.optionalFieldOf("regions").forGetter(s -> s.regions),
             RegistryOps.retrieveGetter(Registries.BIOME)
     ).apply(i, AtlasBiomeSource::new));
 
@@ -125,19 +124,9 @@ public final class AtlasBiomeSource extends BiomeSource {
     /** The floor's biome theme, or null: everything allowed. */
     private volatile @Nullable FloorBiomes theme;
 
-    /** An ordinary world's regions (docs/REGIONS.md): the {@code regions} beside the biome table; a floor's own come with its config. */
-    private final Optional<com.seaweed.grandatlas.api.FloorRegions> regions;
-
-    /** The world's own regions block, if its dimension file has one. */
-    public Optional<com.seaweed.grandatlas.api.FloorRegions> regions() {
-        return regions;
-    }
-
-    public AtlasBiomeSource(Map<String, ResourceLocation> ids, Optional<FloorConfig> floor,
-                            Optional<com.seaweed.grandatlas.api.FloorRegions> regions, HolderGetter<Biome> biomes) {
+    public AtlasBiomeSource(Map<String, ResourceLocation> ids, Optional<FloorConfig> floor, HolderGetter<Biome> biomes) {
         this.ids = ids;
         this.floor = floor;
-        this.regions = regions;
         for (Map.Entry<String, ResourceLocation> e : ids.entrySet()) {
             java.util.Optional<Holder.Reference<Biome>> found = biomes.get(ResourceKey.create(Registries.BIOME, e.getValue()));
             if (found.isEmpty() && STAND_INS.containsKey(e.getKey())) {

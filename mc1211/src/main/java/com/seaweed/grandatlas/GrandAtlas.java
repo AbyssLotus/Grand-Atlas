@@ -20,7 +20,6 @@ public class GrandAtlas {
         com.seaweed.grandatlas.atlas.AtlasData.register(modBus);
         com.seaweed.grandatlas.entity.ModEntities.register(modBus);
         com.seaweed.grandatlas.debug.AtlasDebug.register(modBus);
-        com.seaweed.grandatlas.world.region.Regions.register(modBus); // regions (docs/REGIONS_PLAN.md)
         com.seaweed.grandatlas.world.village.YapplingVillages.register(modBus); // the Yappling villages (core/village/YapplingPlan)
         // The caveSurvey dev run: the cave survey once the server is up, then stop (docs/CAVE_RESEARCH.md).
         if (Boolean.getBoolean("grandatlas.caveSurvey")) {
@@ -100,13 +99,6 @@ public class GrandAtlas {
         if (Boolean.getBoolean("grandatlas.commandCheck")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
                 com.seaweed.grandatlas.debug.CommandCheck.run(e.getServer());
-                e.getServer().halt(false);
-            });
-        }
-        // The regionCheck dev run: builds the test floor's region map and checks it (debug/RegionCheck), then stops.
-        if (Boolean.getBoolean("grandatlas.regionCheck")) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> {
-                com.seaweed.grandatlas.debug.RegionCheck.run(e.getServer());
                 e.getServer().halt(false);
             });
         }

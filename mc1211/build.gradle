@@ -132,7 +132,6 @@ neoForge {
         }
         // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops
         // (debug/FloorCheck, docs/FLOOR_API.md). Its own game folder; delete run-floor/floor before each run.
-        // Builds the test floor's region map and checks it, no chunks generated (debug/RegionCheck, docs/REGIONS_PLAN.md).
         // Runs every /grandatlas command and locate kind and reports (debug/CommandCheck), then stops.
         // Its own game folder, on the seed in run-commands/server.properties.
         commandCheck {
@@ -141,12 +140,6 @@ neoForge {
             gameDirectory = project.file('run-commands')
             systemProperty 'grandatlas.commandCheck', 'true'
             jvmArgument '-Xmx6G'
-        }
-        regionCheck {
-            server()
-            programArgument '--nogui'
-            gameDirectory = project.file('run-floor')
-            systemProperty 'grandatlas.regionCheck', 'true'
         }
         floorCheck {
             server()
@@ -230,8 +223,7 @@ neoForge {
             programArgument 'river-test'
             systemProperty 'grandatlas.riverLook', 'true'
             jvmArgument '-Xmx10G' // room for Distant Horizons and C2ME in run/mods
-            systemProperty 'grandatlas.realmLook', (project.findProperty('realmLook') ?: 'false').toString() // views of each realm's parts
-            systemProperty 'grandatlas.realmOnly', (project.findProperty('realmOnly') ?: '').toString() // realm views to take, kind_part,... (blank: all)
+            systemProperty 'grandatlas.twinPeakLook', (project.findProperty('twinPeakLook') ?: 'false').toString() // views of the nearest twin peaks
             systemProperty 'grandatlas.lookStructures', (project.findProperty('lookStructures') ?: '').toString()
             systemProperty 'grandatlas.riverX', (project.findProperty('riverX') ?: '0').toString()
             systemProperty 'grandatlas.riverZ', (project.findProperty('riverZ') ?: '0').toString()
@@ -319,7 +311,6 @@ tasks.named('processResources', ProcessResources).configure {
          'encircling_peaks'].each { exclude "data/grandatlas/worldgen/biome/${it}.json" }
         // The floor API's test dimension (docs/FLOOR_API.md) is for test builds only.
         exclude 'data/grandatlas/dimension/test_floor.json'
-            exclude 'data/grandatlas/grandatlas/region/test_*.json' // the test floor's region types (docs/REGIONS_PLAN.md)
     }
 }
 

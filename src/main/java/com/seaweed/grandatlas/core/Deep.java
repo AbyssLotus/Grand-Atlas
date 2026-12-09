@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The deep and the abyss (cave rework C1, docs/CAVE_RESEARCH.md section 4): one connected network
@@ -36,7 +35,6 @@ public final class Deep {
 
     private final AtlasCore core;
     private final long seed, levelSeed;
-    private final ConcurrentHashMap<Long, Cell> cells = new ConcurrentHashMap<>();
 
     Deep(AtlasCore core, long seed) {
         this.core = core;
@@ -84,23 +82,14 @@ public final class Deep {
         return GradientNoise.floor(v / CELL);
     }
 
-    /** Most pieces kept cached across all cells (about 33 MB): a cell count alone let them grow to
-     * hundreds of MB once Distant Horizons generated far afield (the Shark pack, 2026-11-23). */
-    private static final int PIECE_CAP = 150_000;
-    private final java.util.concurrent.atomic.AtomicInteger pieces = new java.util.concurrent.atomic.AtomicInteger();
+    /** Cells built once and shared by every thread, the oldest dropped past about 600,000 pieces
+     * (some 130 MB at most). A deep cell holds about 8,400 pieces, so the old 150,000 cap with a
+     * clear-all kept 18 and rebuilt them over and over once Distant Horizons and a teleport both
+     * wanted cells (the Shark pack freezes, 2026-12-09). */
+    private final Once<Cell> cells = new Once<>("deep cell", 600_000, c -> c.segs.size() + 50);
 
     Cell cell(int i, int j) {
-        long k = key(i, j);
-        Cell c = cells.get(k);
-        if (c != null) return c;
-        if (cells.size() > 256 || pieces.get() > PIECE_CAP) {
-            cells.clear();
-            pieces.set(0);
-        }
-        c = build(i, j);
-        Cell prev = cells.putIfAbsent(k, c);
-        if (prev == null) pieces.addAndGet(c.segs.size());
-        return prev != null ? prev : c;
+        return cells.get(key(i, j), () -> build(i, j));
     }
 
     /** The falls (R5) whose shaft tops lie in the box: {x, top y, z, lava ? 1 : 0, radius}. */
