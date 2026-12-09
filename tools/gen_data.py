@@ -1387,6 +1387,13 @@ def respread(jar):
         f["placement"] = [{"type": "minecraft:count", "count": 16} if m is rf[0] else m for m in f["placement"]]
         height_mod(f)["height"] = U(64, 640)
         write(f"data/minecraft/worldgen/placed_feature/ore_{rock}_upper.json", f)
+    # Surface lava pools 1 in 80 chunks instead of 200: they won't place beside water, and the dense
+    # rivers and ponds stop most tries, so at vanilla's rate they came out 2-3x rarer (2026-12-08).
+    f = placed("lake_lava_surface")
+    rf = [m for m in f["placement"] if m["type"] == "minecraft:rarity_filter"]
+    assert rf and rf[0]["chance"] == 200, f
+    rf[0]["chance"] = 80
+    write("data/minecraft/worldgen/placed_feature/lake_lava_surface.json", f)
     # Deeper is richer, as in Terraria (the user, 2026-11-18: "more danger but also more loot"): extra ore
     # in the deep and more again in the abyss, so ore per block rises band by band (about 2.4 per chunk
     # and level above -64, 3.4 in the deep, 4.4 in the abyss, by the DeepCheck census).

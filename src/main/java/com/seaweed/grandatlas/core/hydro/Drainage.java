@@ -2026,7 +2026,10 @@ public final class Drainage {
             }
             if (floor > out.lower) out.lower = floor;
         }
-        if (out.settle()) return out.lower;
+        if (out.settle()) {
+            lipOver(x, z, h, out);
+            return out.lower;
+        }
         // Dry here: no other body's valley may cut a river's or lake's bank below that body's own
         // shape, or its water would stand over the cut. (Never above the land: every shape is under h.)
         double guard = out.lower;
@@ -2042,17 +2045,63 @@ public final class Drainage {
             // Held up to the last dry column, the bank of a high stream (or of one whose water that lower
             // body's cut had already taken) stood as a sheer wall over a fjord or river, up to 300 blocks
             // (docs/TERRAIN_SWEEP_2026-12-08.md, A1); one-column pillars stood in rivers the same way.
+            double uncapped = g;
             for (int o = 0; o < out.count && g > out.lower; o++) {
                 if (o == c || Double.isNaN(out.cHold[o]) || !(out.cHold[o] < out.cHold[c]) || out.cEdge[o] == Double.POSITIVE_INFINITY) continue;
                 g = Math.min(g, out.cHold[o] + HOLD + CAP_SLOPE * out.cEdge[o]);
             }
+            // But the body's own bank still holds its water at its edge, falling away as steeply: where two
+            // rivers ran side by side at different levels, the cap let the lower one's channel cut under the
+            // higher one's water, and it hung a few blocks over the cut (79 open faces in the Ashen Reach).
+            g = Math.max(g, Math.min(uncapped, out.cHold[c] + 1 - CAP_SLOPE * out.cBeyond[c]));
             guard = Math.max(guard, g);
         }
         if (guard > out.lower) {
             out.lower = guard;
-            out.settle(); // back at a river's own bed, its water returns
+            if (out.settle()) lipOver(x, z, h, out); // back at a river's own bed, its water returns
         }
         return out.lower;
+    }
+
+    /**
+     * Where this column's water stands 2+ blocks over another body's water here or beside it (a lake
+     * against a river, two rivers side by side at different levels), the higher one pours over into
+     * the lower as a waterfall (the user's call): its bed rises to a lip a block under its water, so
+     * rock, not a face of standing water, holds it over the drop, and the column is marked a spill.
+     */
+    private void lipOver(double x, double z, double h, Carve out) {
+        double w = out.water, lip = Math.min(h, Math.floor(w) - 1);
+        if (!(lip > out.lower)) {
+            if (lip <= out.lower && lowerBeside(x, z, w, out)) out.spill = true; // already rock to the lip
+            return;
+        }
+        if (!lowerBeside(x, z, w, out)) return;
+        out.lower = lip;
+        out.spill = true;
+    }
+
+    /** True if another body's water stands 2+ blocks under {@code w} at or beside (x, z). */
+    private boolean lowerBeside(double x, double z, double w, Carve out) {
+        for (int o = 0; o < out.count; o++) {
+            double ow = out.cHold[o];
+            if (Double.isNaN(ow) || !(Math.floor(ow) <= Math.floor(w) - 2)) continue;
+            if (out.cLake[o]) {
+                if (!(out.cRef[o] instanceof Lake l)) continue;
+                // The lake's water: where its bowl starts (field past 0.5), here or a block over.
+                if (lakeF(l, x, z) > 0.55 || lakeF(l, x + 1, z) > 0.55 || lakeF(l, x - 1, z) > 0.55
+                        || lakeF(l, x, z + 1) > 0.55 || lakeF(l, x, z - 1) > 0.55) return true;
+            } else if (out.cEdge[o] < 1.5) {
+                return true; // a river's (or the sea's) water edge within a block and a half
+            }
+        }
+        return false;
+    }
+
+    /** A lake's field with its ragged shore, as {@link #lakeColumn} reads it. */
+    private double lakeF(Lake l, double x, double z) {
+        double f = l.field(x, z);
+        if (f > 0) f += 0.12 * GradientNoise.noise2(seed ^ 0x3A5L, x / 10.0, z / 10.0) + 0.05 * GradientNoise.noise2(seed ^ 0x3A6L, x / 4.0, z / 4.0);
+        return f;
     }
 
     /** How steeply ground beyond a guarded bank may fall away to another body's cut (blocks per block). */
