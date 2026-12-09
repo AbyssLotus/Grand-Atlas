@@ -18,6 +18,26 @@
   Themes settle where the climate already leans their way and strengthen it, fading out at their edges;
   about a quarter to a third of the land lies in one. Datapacks can add themes
   (`data/<ns>/grandatlas/theme/`, docs/THEMES.md). `/grandatlas theme here | list | locate <theme>`.
+- **Realms** (in progress): storybook lands with parts they always have on a floor plan. The **Crownlands**
+  (a castle on a crowned hill at the heart, a great plateau due south, snow mountains, a desert, a
+  volcano, misty needle country, a hidden valley, the Sundered Pair, a lake and tropics round it), the
+  **Ashen Reach** (a jagged mountain ring with one gate and a spire), the **Glass Waste** (a dune sea with
+  a salt pan and refuge mesas) and the **Fey Hollow** (a court mound, a pool, barrows). Realms never touch,
+  rivers still find the sea through them, and datapacks can add their own (`data/<ns>/grandatlas/realm/`).
+  `/grandatlas realm here | list | locate <realm>`.
+- Sculpts (core/Sculpt): 3D carves over the heightmap for overhangs; the twin peaks are now one mountain split by a jagged, overhanging cleft, with strata ledges and bare rock.
+- The H2CO3 pack's birch trees no longer carry diorite and andesite (birch wood instead).
+- Realm lakes fill: half their part across with a natural shoreline, no longer refused by the river network (fjords, rivers crossing the bowl, a dip at the bowl's edge). Realm marshes have pools.
+- Pillar mountains (the Zhangjiajie-style rock towers) are 7% as common: they crowded each other and structures.
+- Only still water freezes in the cold (lakes, pools): running rivers in snowy country stay open, where all of them were iced over.
+- Sea and shore structures (shipwrecks, ocean ruins, pirate villages...) are judged too: one at sea needs open water over its whole footprint and an even seabed, so none is built up a fjord wall or a sea cliff; one on the shore needs gentle ground.
+- Terrain sweep fixes (docs/TERRAIN_SWEEP_2026-12-08.md):
+  - No more sheer walls, up to 300 blocks, where a high stream's protected bank met a fjord or a deeper river. A bank now rises from the lower water at a steep slope instead. The lone pillars standing in rivers and pond country are gone too.
+  - Bank guards no longer step at waterfalls and fall faces, which drew walls across hillsides.
+  - Fjord walls on very tall land no longer stop in a step: they lean back less and always end inside the reach the river carve searches. River valleys no longer stop short on the side their skew draws out.
+  - Rock formations and god trees no longer overlap each other: landmarks claim their ground first, then the big formations, then the small. None is built into a set piece or a meso site, and trees no longer stand inside rock.
+  - Floating rock is cleared wherever the ground is shaped in 3D (Megarange slopes, wind-carved rock, clefts), not only in crag country, including pieces that cross a chunk border.
+  - The Rock Desert's slot canyon walls are no longer carved into one-block shafts 100 blocks deep.
 
 ## 1.1.0 — more rivers, faster world generation
 

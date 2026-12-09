@@ -103,7 +103,10 @@ public final class Rocks {
                 if (slot > 0) {
                     top *= 1 - slot;
                 }
-                double slotDistance = (Math.abs(n) - width) * 240 / Math.max(0.2, Math.hypot(g[0], g[1]));
+                // How far into the rock from the slot's floor, not from the top of its wall: from the top, every
+                // column of the wall read 0 blocks in, and the wind's carving (Caves.rockCarve) ate it whole,
+                // leaving one-column shafts 100 blocks deep down the wall (docs/TERRAIN_SWEEP_2026-12-08.md, A6).
+                double slotDistance = (Math.abs(n) - 0.55 * width) * 240 / Math.max(0.2, Math.hypot(g[0], g[1]));
                 out.offer(top, Math.min(inside, Math.max(0, slotDistance)), r);
             }
         }

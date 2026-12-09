@@ -49,6 +49,7 @@ public final class SelfCheck {
         megaCaverns();
         regions();
         themes();
+        realms();
         if (failures > 0) {
             System.err.println(failures + " check(s) failed");
             System.exit(1);
@@ -89,6 +90,107 @@ public final class SelfCheck {
         boolean noneSame = true;
         for (int k = 0; k < 500; k++) noneSame &= none.column(k * 37 - 9000, k * 53 - 13000).height() == plain.column(k * 37 - 9000, k * 53 - 13000).height();
         check(noneSame, "themes: an empty theme list gives the unthemed world");
+    }
+
+    /**
+     * Realms (docs/THEMES.md, T2): laid out the same in any order; every realm placed has every required
+     * part, clear of each other; realms never touch; the plateau keeps its place south of the castle; the
+     * flagship share is in the asked-for range; outside realms the world is the themes-only one.
+     */
+    private static void realms() {
+        long seed = 12345;
+        var withRealms = com.seaweed.grandatlas.core.theme.TestRealms.withThemes();
+        AtlasCore t1 = new AtlasCore(seed, FloorSpec.NONE.withThemes(com.seaweed.grandatlas.core.theme.TestThemes.spec()));
+        AtlasCore a = new AtlasCore(seed, FloorSpec.NONE.withThemes(withRealms)), b = new AtlasCore(seed, FloorSpec.NONE.withThemes(withRealms));
+        var ra = a.world().themes().realms();
+        var rb = b.world().themes().realms();
+        int span = 5;
+        for (int j = span; j >= -span; j--) for (int i = span; i >= -span; i--) rb.cell(i, j);
+        boolean same = true;
+        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) same &= java.util.Objects.equals(ra.cell(i, j), rb.cell(i, j));
+        check(same, "realms: the same layout from two cores, built in opposite orders");
+        int realms = 0, flag = 0, missing = 0, overlaps = 0, touching = 0, crowns = 0, plateauSouth = 0;
+        java.util.List<com.seaweed.grandatlas.core.theme.RealmField.Realm> all = new java.util.ArrayList<>();
+        for (int j = -span; j <= span; j++) for (int i = -span; i <= span; i++) {
+            var r = ra.cell(i, j);
+            if (r == null) continue;
+            realms++;
+            all.add(r);
+            if (r.def().flagship()) flag++;
+            for (var p : r.def().parts()) {
+                if (!p.required()) continue;
+                long n = r.parts().stream().filter(q -> q.def() == p).count();
+                if (n != p.count()) missing++;
+            }
+            for (int x = 0; x < r.parts().size(); x++) for (int y = x + 1; y < r.parts().size(); y++) {
+                var p = r.parts().get(x);
+                var q = r.parts().get(y);
+                if (Math.hypot(p.x() - q.x(), p.z() - q.z()) < (p.r() + q.r()) * 0.9 - 1e-6) overlaps++;
+            }
+            if (r.def().id().endsWith("crownlands")) {
+                crowns++;
+                var castle = r.part("castle");
+                var plateau = r.part("plateau");
+                if (castle != null && plateau != null && plateau.z() > castle.z() && Math.abs(plateau.x() - r.x()) < r.radius() * 0.1) plateauSouth++;
+            }
+        }
+        for (int x = 0; x < all.size(); x++) for (int y = x + 1; y < all.size(); y++) {
+            var p = all.get(x);
+            var q = all.get(y);
+            if (Math.hypot(p.x() - q.x(), p.z() - q.z()) < p.reach() + q.reach()) touching++;
+        }
+        check(realms > 10 && missing == 0 && overlaps == 0, "realms: " + realms + " placed, required parts missing " + missing + ", parts overlapping " + overlaps);
+        check(touching == 0, "realms: none touch another (" + touching + " pairs)");
+        check(crowns > 0 && plateauSouth == crowns, "realms: the Crownlands' plateau south-centre, south of the castle (" + plateauSouth + " of " + crowns + ")");
+        double share = realms == 0 ? 0 : (double) flag / realms;
+        check(share >= 0.1 && share <= 0.35, String.format("realms: flagship share %.0f%% (%d of %d)", 100 * share, flag, realms));
+        int outside = 0, outsideSame = 0;
+        for (int k = 0; k < 3000; k++) {
+            double x = -80000 + (k * 7919L) % 160000, z = -80000 + (k * 104729L) % 160000;
+            var h = ra.at(x, z);
+            if (h != null) continue;
+            // A theme whose heart a realm took is gone, so compare where both worlds have the same theme (or none).
+            var th1 = t1.world().themes().themeAt(x, z);
+            var th2 = a.world().themes().themeAt(x, z);
+            if (!java.util.Objects.equals(th1 == null ? null : th1.theme(), th2 == null ? null : th2.theme())) continue;
+            outside++;
+            if (Double.compare(t1.world().at(x, z).temperature(), a.world().at(x, z).temperature()) == 0
+                    && Double.compare(t1.world().at(x, z).humidity(), a.world().at(x, z).humidity()) == 0) outsideSame++;
+        }
+        check(outside > 0 && outsideSame == outside, "realms: outside every realm (and any theme a realm displaced) the climate is the themes-only world's (" + outsideSame + " of " + outside + ")");
+
+        // Phase 2, the ground: every part's landform or macro is there, and the rivers and their water still behave.
+        int shaped = 0, right = 0, wet = 0;
+        com.seaweed.grandatlas.core.theme.RealmField.Realm crown = null, ash = null;
+        for (var r : all) {
+            if (crown == null && r.def().id().endsWith("crownlands")) crown = r;
+            if (ash == null && r.def().id().endsWith("ashen_reach")) ash = r;
+            for (var p : r.parts()) {
+                String t = p.def().terrain();
+                if (!t.startsWith("landform:") && !t.startsWith("macro:")) continue;
+                shaped++;
+                ColumnSample c = a.sample(p.x(), p.z());
+                if (c.isOcean() || c.landform().id().equals("ocean")) { // the sea reaching its heart: none can be forced there
+                    wet++;
+                    continue;
+                }
+                boolean ok = t.startsWith("landform:") ? c.landform().id().equals(t.substring(9))
+                        : c.macro() != null && c.macro().id().equals(t.substring(6));
+                // Two parts' hearts in one big province: it is the nearer one's.
+                if (!ok && t.startsWith("landform:")) ok = r.parts().stream().anyMatch(q -> q != p
+                        && q.def().terrain().equals("landform:" + c.landform().id()) && a.mosaic().cellOf(q.x(), q.z()) == a.mosaic().cellOf(p.x(), p.z()));
+                if (ok) right++;
+                else System.out.println("        " + r.def().id() + " " + p.def().id() + ": " + c.landform().id() + " / " + (c.macro() == null ? "-" : c.macro().id()));
+            }
+        }
+        check(shaped > 0 && right == shaped - wet && wet * 10 <= shaped, "realms: every part's landform or macro stands at its heart ("
+                + right + " of " + (shaped - wet) + ", " + wet + " more with the sea at the heart)");
+        for (var r : new com.seaweed.grandatlas.core.theme.RealmField.Realm[] {crown, ash}) {
+            if (r == null) continue;
+            String name = r.def().id().replace("grandatlas:", "");
+            rivers(a, r.x(), r.z(), r.reach(), 1, 20, "realms: rivers in a " + name);
+            riverContainment(a, r.x(), r.z(), r.reach(), 2000, "realms: river water contained in a " + name);
+        }
     }
 
     private static void check(boolean ok, String what) {
@@ -440,12 +542,16 @@ public final class SelfCheck {
      * lake without looping, its water never rises downstream, and most rivers reach the sea.
      */
     private static void rivers() {
-        AtlasCore core = new AtlasCore(5);
+        rivers(new AtlasCore(5), 0, 0, 12_000, 3, 100, "rivers");
+    }
+
+    /** Rivers over a square round (cx, cz), every {@code every}th node: they reach the sea, no loops, never uphill. */
+    private static void rivers(AtlasCore core, double cx, double cz, double half, int every, int least, String label) {
         Drainage drainage = core.drainage();
-        int lo = Drainage.cell(-12_000), hi = Drainage.cell(12_000);
+        int ilo = Drainage.cell(cx - half), ihi = Drainage.cell(cx + half), jlo = Drainage.cell(cz - half), jhi = Drainage.cell(cz + half);
         int rivers = 0, sea = 0, lake = 0, loops = 0, uphill = 0, longest = 0;
-        for (int j = lo; j <= hi; j += 3) {
-            for (int i = lo; i <= hi; i += 3) {
+        for (int j = jlo; j <= jhi; j += every) {
+            for (int i = ilo; i <= ihi; i += every) {
                 Drainage.Node node = drainage.node(i, j);
                 if (!node.river()) continue;
                 rivers++;
@@ -467,8 +573,8 @@ public final class SelfCheck {
                 }
             }
         }
-        check(rivers > 100 && loops == 0 && uphill == 0 && sea > 0.6 * rivers, String.format(
-                "rivers: %d sampled, %d reach the sea, %d end in closed-basin lakes, %d loops, %d uphill steps, longest %d nodes",
+        check(rivers > least && loops == 0 && uphill == 0 && sea > 0.6 * rivers, String.format(
+                label + ": %d sampled, %d reach the sea, %d end in closed-basin lakes, %d loops, %d uphill steps, longest %d nodes",
                 rivers, sea, lake, loops, uphill, longest));
     }
 
@@ -479,12 +585,16 @@ public final class SelfCheck {
      * from water to lower water are almost all at pool lips, where the lip pours as a waterfall.
      */
     private static void riverContainment() {
-        AtlasCore core = new AtlasCore(-2953816398943392853L); // the dev seed, where the walls were seen
+        // the dev seed, where the walls were seen
+        riverContainment(new AtlasCore(-2953816398943392853L), 0, 0, 6000, 20_000, "river water contained");
+    }
+
+    private static void riverContainment(AtlasCore core, double cx, double cz, double half, int least, String label) {
         Drainage drainage = core.drainage();
-        int lo = Drainage.cell(-6000), hi = Drainage.cell(6000);
+        int ilo = Drainage.cell(cx - half), ihi = Drainage.cell(cx + half), jlo = Drainage.cell(cz - half), jhi = Drainage.cell(cz + half);
         List<Drainage.Node> high = new ArrayList<>(), low = new ArrayList<>();
-        for (int j = lo; j <= hi; j++) {
-            for (int i = lo; i <= hi; i++) {
+        for (int j = jlo; j <= jhi; j++) {
+            for (int i = ilo; i <= ihi; i++) {
                 Drainage.Node n = drainage.node(i, j);
                 if (n.river()) (n.terrain() > 120 ? high : low).add(n);
             }
@@ -520,8 +630,8 @@ public final class SelfCheck {
         }
         // Up to 3 per 1000: which spots get sampled shifts whenever terrain anywhere near changes, and
         // the remaining faces are one-block lake-shore and confluence steps that placement turns into trickles.
-        check(wet > 20_000 && open * 1000 <= 3 * wet && wall * 1000 <= 3 * wet, String.format(
-                "river water contained: %d water columns, %d open faces, %d drops at a lip, %d elsewhere", wet, open, lip, wall));
+        check(wet > least && open * 1000 <= 3 * wet && wall * 1000 <= 3 * wet, String.format(
+                label + ": %d water columns, %d open faces, %d drops at a lip, %d elsewhere", wet, open, lip, wall));
     }
 
     /**

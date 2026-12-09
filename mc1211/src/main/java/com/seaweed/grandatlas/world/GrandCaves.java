@@ -145,6 +145,7 @@ public final class GrandCaves implements DensityFunction, CoreHandle.CoreFunctio
         double d = Math.min(Math.min(Math.min((flags & FINE_NONE) != 0 ? Caves.NONE : core.caves().fine(x, y, z), AtlasCore.riverCut(column, y)), Features.carve(column, x, y, z)),
                 Math.min(GreatPlateau.carveWall(column.wall(), x, y, z), CoastFeature.carve(column.shore(), x, y, z)));
         d = Math.min(d, p);
+        if (column.sculpt() != null) d = Math.min(d, column.sculpt().carve(x, y, z)); // overhangs, undercuts (core/Sculpt)
         return (float) Math.max(-64, Math.min(Caves.NONE, d));
     }
 }

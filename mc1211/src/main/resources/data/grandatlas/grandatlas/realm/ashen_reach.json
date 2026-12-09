@@ -1,0 +1,52 @@
+{
+  "size": [
+    3000,
+    6000
+  ],
+  "rotate": true,
+  "steer": {
+    "temperature": 0.9,
+    "humidity": -0.9,
+    "strength": 0.95
+  },
+  "region_density": 1.0,
+  "terrain": "shape:ring",
+  "parts": [
+    {
+      "id": "spire",
+      "angle": 0,
+      "dist": 0,
+      "size": 0.1,
+      "terrain": "shape:spire_knoll"
+    },
+    {
+      "id": "fire",
+      "angle": 45,
+      "dist": 0.45,
+      "size": 0.22,
+      "wander": 1,
+      "terrain": "landform:volcanic_wastes"
+    },
+    {
+      "id": "gate",
+      "angle": 180,
+      "dist": 0.92,
+      "size": 0.1,
+      "wander": 0.3,
+      "terrain": "shape:pass"
+    },
+    {
+      "id": "marsh",
+      "angle": 180,
+      "dist": 1.12,
+      "size": 0.15,
+      "wander": 0.3,
+      "steer": {
+        "temperature": 0.1,
+        "humidity": 0.6,
+        "strength": 0.7
+      },
+      "terrain": "shape:marsh"
+    }
+  ]
+}

@@ -747,6 +747,13 @@ def main():
                 "list": ["grandatlas:frostlands", "grandatlas:sand_sea", "grandatlas:emerald_tropics"],
                 "cell": 5000,
                 "chance": 0.85,
+                # T2 storybook realms (docs/THEMES.md; keep in step with core/theme/TestRealms).
+                "realms": {
+                    "list": [f"grandatlas:{name}" for name in REALMS],
+                    "cell": 16000,
+                    "chance": 0.85,
+                    "flagship_share": 0.22,
+                },
             },
         }
     if LEGACY:
@@ -754,6 +761,95 @@ def main():
         # Floor 1) is the only one, whatever the load order (world/OverworldCondition, docs/FLOOR_API.md).
         overworld = {"neoforge:conditions": [{"type": "grandatlas:overworld_enabled"}], **overworld}
     write("data/minecraft/dimension/overworld.json", overworld)
+    realms()
+
+
+# ---- T2 storybook realms (docs/THEMES.md; keep in step with core/theme/TestRealms; Grand Atlas T2 review, 2026-12-07).
+# Bearings are compass degrees clockwise from north (None: anywhere); dist and size are shares of the realm's radius.
+
+def _part(pid, angle, dist, size, wander=0, steer=None, places="", terrain="", count=1):
+    p = {"id": pid}
+    if angle is not None:
+        p["angle"] = angle
+    p.update({"dist": dist, "size": size})
+    if wander:
+        p["wander"] = wander
+    if count > 1:
+        p["count"] = count
+    if steer:
+        p["steer"] = steer
+    if places:
+        p["places"] = places
+    if terrain:
+        p["terrain"] = terrain
+    return p
+
+
+def _steer(t=None, w=None, k=0.85):
+    s = {}
+    if t is not None:
+        s["temperature"] = t
+    if w is not None:
+        s["humidity"] = w
+    s["strength"] = k
+    return s
+
+
+REALMS = {
+    # The kingdom realm: a castle at the heart, the plateau south, a different land every way.
+    "crownlands": {
+        "flagship": True, "size": [8000, 10000], "weight": 1, "rotate": False,
+        "steer": _steer(0.2, 0.05, 0.85), "region_density": 1.3,
+        "parts": [
+            _part("castle", 0, 0.08, 0.09, terrain="shape:crown_hill"),
+            _part("plateau", 180, 0.5, 0.27, steer=_steer(0.15, 0.1, 0.5), terrain="macro:great_plateau"),
+            _part("forest", 0, 0.5, 0.2, steer=_steer(0.15, 0.5, 0.8)),
+            _part("volcano", 45, 0.68, 0.25, 1, _steer(0.95, -0.85, 0.95), terrain="landform:volcanic_wastes"),
+            _part("snow", 315, 0.68, 0.28, 1, _steer(-0.85, None, 0.95), "grandatlas:frostlands", "landform:megarange"),
+            _part("desert", 230, 0.66, 0.28, 1, _steer(0.85, -0.75, 0.95), "grandatlas:sand_sea", "landform:dune_sea"),
+            _part("water", 90, 0.7, 0.2, 1, _steer(0.25, 0.5, 0.7), terrain="landform:misty_peaks"),
+            _part("valley", 100, 0.35, 0.1, 1, _steer(0.2, 0.2, 0.5), terrain="shape:hidden_valley"),
+            _part("peaks", 130, 0.45, 0.12, 1, terrain="shape:twin_peaks"),
+            _part("lake", 165, 0.85, 0.18, 1, _steer(0.3, 0.3, 0.5), terrain="shape:lake"),
+            _part("tropics", 135, 0.78, 0.22, 1, _steer(0.8, 0.7, 0.9), "grandatlas:emerald_tropics"),
+        ],
+    },
+    # The dark land: a mountain ring, one pass, a spire at the heart.
+    "ashen_reach": {
+        "size": [3000, 6000], "rotate": True, "steer": _steer(0.9, -0.9, 0.95), "region_density": 1.0,
+        "terrain": "shape:ring",
+        "parts": [
+            _part("spire", 0, 0, 0.1, terrain="shape:spire_knoll"),
+            _part("fire", 45, 0.45, 0.22, 1, terrain="landform:volcanic_wastes"),
+            _part("gate", 180, 0.92, 0.1, 0.3, terrain="shape:pass"),
+            _part("marsh", 180, 1.12, 0.15, 0.3, _steer(0.1, 0.6, 0.7), terrain="shape:marsh"),
+        ],
+    },
+    # The deep desert: dunes, a buried city, a salt pan, refuges cut into the cliffs.
+    "glass_waste": {
+        "size": [3000, 6000], "rotate": True, "steer": _steer(0.95, -0.95, 0.95), "places": "grandatlas:sand_sea",
+        "region_density": 1.2, "terrain": "landform:dune_sea",
+        "parts": [
+            _part("city", 0, 0.15, 0.17),
+            _part("salt", 120, 0.55, 0.22, 1, terrain="landform:playa"),
+            _part("refuge", None, 0.6, 0.08, 1, terrain="shape:mesa", count=3),
+        ],
+    },
+    # The fey wood: a stone circle on a mound, mushrooms all round, a glowing pool, barrows.
+    "fey_hollow": {
+        "size": [3000, 4500], "weight": 0.6, "rotate": True, "steer": _steer(0.25, 0.55, 0.8), "region_density": 1.3,
+        "parts": [
+            _part("court", 0, 0, 0.12, terrain="shape:mound"),
+            _part("pool", 120, 0.5, 0.14, 1, terrain="shape:lake"),
+            _part("barrows", 300, 0.5, 0.2, 1, terrain="shape:mounds"),
+        ],
+    },
+}
+
+
+def realms():
+    for name, realm in REALMS.items():
+        write(f"data/grandatlas/grandatlas/realm/{name}.json", realm)
 
 
 def U(lo, hi):

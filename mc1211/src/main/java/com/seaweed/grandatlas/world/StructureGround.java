@@ -24,8 +24,8 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
  * the next candidate is. Decided from the terrain core before the structure is assembled, so
  * locating one stays cheap.
  *
- * <p>Only surface structures are judged, and not ones meant for the sea or shore, or ones that bury
- * themselves. Structures in the {@code grandatlas:any_ground} tag (dragon roosts on the peaks, the
+ * <p>Only surface structures are judged, and not ones that bury themselves. Ones meant for the sea or
+ * shore have their own rule (open water over the whole footprint, or a gentle shore). Structures in the {@code grandatlas:any_ground} tag (dragon roosts on the peaks, the
  * mountain ruined portal) go anywhere.
  */
 public final class StructureGround {
@@ -49,20 +49,31 @@ public final class StructureGround {
             if (a == TerrainAdjustment.BURY || a == TerrainAdjustment.ENCAPSULATE) return false;
             Holder<Structure> h = registries.registryOrThrow(Registries.STRUCTURE).wrapAsHolder(k);
             if (h.is(ANY_GROUND)) return false;
-            // Meant for the sea or the shore: every biome it takes is one.
-            boolean wet = true;
+            // Meant for the sea or the shore (every biome it takes is one): judged by its own rule, below.
+            boolean wet = true, sea = true;
             for (Holder<Biome> b : k.biomes()) {
+                if (!b.is(BiomeTags.IS_OCEAN)) sea = false;
                 if (!(b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_BEACH) || b.is(BiomeTags.IS_RIVER))) {
                     wet = false;
                     break;
                 }
             }
-            return !wet;
+            if (wet) WET.put(k, sea ? Wet.SEA : Wet.SHORE);
+            return true;
         });
     }
 
+    /** How a sea or shore structure is judged: one at sea must stand in water over its whole footprint, one on the shore on gentle ground. */
+    private enum Wet { SEA, SHORE }
+
+    private static final Map<Structure, Wet> WET = new ConcurrentHashMap<>();
+    /** Least water over the bed under a sea structure, and most its bed may vary across the footprint. */
+    public static final int SEA_DEPTH = 3, SEA_RISE = 12;
+
     /** Null if the ground at (x, z) suits the structure, else why not. */
     public static String fault(AtlasCore core, Structure s, int x, int z) {
+        Wet wet = WET.get(s);
+        if (wet != null) return wetFault(core, wet, x, z);
         int limit = s.terrainAdaptation() == TerrainAdjustment.NONE ? RISE_BARE : RISE_BEARD;
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int dz = -SPAN; dz <= SPAN; dz += SPAN / 2) {
@@ -76,6 +87,33 @@ public final class StructureGround {
                 if (centre && inland(c)) return "water";
                 if (centre && (c.wall() != null || c.macroZone() != null
                         && (c.macroZone().name().equals("FACE") || c.macroZone().name().equals("CANYON")))) return "cliff";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A sea or shore structure's ground. Minecraft sets a shipwreck at the average height of the
+     * seabed under it, so one whose footprint takes in a fjord wall or a sea cliff was built 20
+     * blocks over the water and half in the rock (the user, 2026-12-07). One meant for the sea now
+     * needs open water over its whole footprint and a bed that doesn't vary much; one for the shore
+     * (a beached wreck) needs gentle ground, not a cliff.
+     */
+    private static String wetFault(AtlasCore core, Wet wet, int x, int z) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int dz = -SPAN; dz <= SPAN; dz += SPAN / 2) {
+            for (int dx = -SPAN; dx <= SPAN; dx += SPAN / 2) {
+                ColumnSample c = core.column(x + dx, z + dz);
+                int y = c.surfaceY();
+                lo = Math.min(lo, y);
+                hi = Math.max(hi, y);
+                if (wet == Wet.SEA) {
+                    if (y > AtlasCore.SEA_LEVEL - SEA_DEPTH) return "shallow";
+                    if (hi - lo > SEA_RISE) return "seabed";
+                } else {
+                    if (hi - lo > RISE_BARE) return "slope";
+                    if (c.wall() != null) return "cliff";
+                }
             }
         }
         return null;

@@ -26,7 +26,7 @@ public final class RiverLook {
     /** name, x, y, z, yaw, pitch. */
     private static final List<Object[]> VIEWS = new ArrayList<>();
     private static volatile boolean found;
-    private static int t, start = -1;
+    private static int t, view, arrived = -1, waited;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
@@ -54,21 +54,92 @@ public final class RiverLook {
             s.execute(() -> find(s));
         }
         if (!found || t < 100) return;
-        if (start < 0) start = t; // views count from when the search finished (a structure search can take minutes)
-        int every = 600; // 30 s a view: new chunks take a while to generate and draw
-        int k = (t - start) / every, phase = (t - start) % every;
-        if (k >= VIEWS.size()) {
-            if (phase == 20) mc.stop();
+        int every = Integer.getInteger("grandatlas.lookEvery", 600); // ticks at a view once there: chunks take a while to generate and draw
+        if (view >= VIEWS.size()) {
+            if (++waited == 20) mc.stop();
             return;
         }
-        Object[] v = VIEWS.get(k);
-        if (phase == 0 || phase == 300) { // again halfway, in case the first landed before the chunks
-            server(String.format(java.util.Locale.ROOT, "execute in minecraft:overworld run tp @s %.1f %.1f %.1f %.0f %.0f",
-                    (Double) v[1], (Double) v[2], (Double) v[3], (Float) v[4], (Float) v[5]));
+        Object[] v = VIEWS.get(view);
+        double vx = (Double) v[1], vy = (Double) v[2], vz = (Double) v[3];
+        if (arrived < 0) {
+            // Teleport (again every 30 s while not there: a busy server takes a while to load the spot) and wait to arrive.
+            if (waited % 600 == 0) server(String.format(java.util.Locale.ROOT, "execute in minecraft:overworld run tp @s %.1f %.1f %.1f %.0f %.0f",
+                    vx, vy, vz, (Float) v[4], (Float) v[5]));
+            waited++;
+            if (mc.player.distanceToSqr(vx, vy, vz) < 4) arrived = t;
+            return;
         }
-        if (phase == every - 20) {
+        if (t - arrived == every / 2) { // again halfway, to keep the facing once the chunks are in
+            server(String.format(java.util.Locale.ROOT, "execute in minecraft:overworld run tp @s %.1f %.1f %.1f %.0f %.0f",
+                    vx, vy, vz, (Float) v[4], (Float) v[5]));
+        }
+        if (t - arrived == every) {
             Screenshot.grab(mc.gameDirectory, (((String) v[0]).startsWith("look_") ? "" : "river_") + v[0] + ".png", mc.getMainRenderTarget(),
                     msg -> GrandAtlas.LOG.info("[river look] {}", msg.getString()));
+            view++;
+            arrived = -1;
+            waited = 0;
+        }
+    }
+
+    private static double ground(AtlasCore core, double x, double z) {
+        ColumnSample c = core.column((int) Math.floor(x), (int) Math.floor(z));
+        return Double.isNaN(c.water()) ? c.height() : Math.max(c.height(), c.water());
+    }
+
+    /**
+     * The T2 realms (docs/THEMES.md; system property grandatlas.realmLook): the realm of each kind nearest the
+     * origin, and a view of each of its parts from the side facing the realm's heart (screenshots look_realm_*.png).
+     */
+    private static void realmViews(AtlasCore core) {
+        var themes = core == null ? null : core.world().themes();
+        var rf = themes == null ? null : themes.realms();
+        if (rf == null || rf.isEmpty()) {
+            GrandAtlas.LOG.info("[realm look] no realms in this world");
+            return;
+        }
+        for (String kind : new String[] {"crownlands", "ashen_reach", "glass_waste", "fey_hollow"}) {
+            com.seaweed.grandatlas.core.theme.RealmField.Realm best = null;
+            double bd = Double.MAX_VALUE;
+            for (int j = -6; j <= 6; j++) for (int i = -6; i <= 6; i++) {
+                var r = rf.cell(i, j);
+                if (r == null || !r.def().id().endsWith(kind)) continue;
+                double d = Math.hypot(r.x(), r.z());
+                if (d < bd) {
+                    bd = d;
+                    best = r;
+                }
+            }
+            if (best == null) {
+                GrandAtlas.LOG.info("[realm look] no {} near the origin", kind);
+                continue;
+            }
+            GrandAtlas.LOG.info("[realm look] {} at {} {}, {} km", kind, (int) best.x(), (int) best.z(), String.format("%.1f", 2 * best.radius() / 1000));
+            for (var p : best.parts()) {
+                if (p.copy() > 0) continue;
+                String t = p.def().terrain();
+                double dx = best.x() - p.x(), dz = best.z() - p.z(), l = Math.hypot(dx, dz);
+                double ux = l < 50 ? 0 : dx / l, uz = l < 50 ? 1 : dz / l; // from the realm's heart side
+                // From outside the part's (warped) edge, so a landform's biome fog (volcanic ash) or a plateau's
+                // own ground isn't round the camera; distance ones are drawn by Distant Horizons.
+                boolean big = t.startsWith("landform:") || t.startsWith("macro:");
+                // Capped, so Distant Horizons has drawn the subject in the time at a view.
+                double back = Math.min(big ? 1.45 * p.r() + 120 : Math.max(220, 1.25 * p.r() + 100), 950);
+                double vx = p.x() + ux * back, vz = p.z() + uz * back;
+                double tx = p.x(), tz = p.z();
+                double rise = t.contains("volcan") || t.contains("megarange") || t.contains("plateau") || t.contains("misty") ? 150
+                        : t.contains("peaks") ? 160 : t.contains("spire") ? 110 : t.contains("valley") || t.contains("ring") ? 60 : 0;
+                double mid = Math.max(ground(core, (vx + tx) / 2, (vz + tz) / 2), ground(core, vx * 0.75 + tx * 0.25, vz * 0.75 + tz * 0.25));
+                double vy = Math.min(1000, Math.max(ground(core, vx, vz) + 60, mid + 40) + (big ? 60 : 30));
+                double ty = ground(core, tx, tz) + rise;
+                float yaw = (float) Math.toDegrees(Math.atan2(-(tx - vx), tz - vz));
+                float pitch = (float) -Math.toDegrees(Math.atan2(ty - vy, Math.hypot(tx - vx, tz - vz)));
+                GrandAtlas.LOG.info("[realm look] {} {} ({}) at {} {}, view from {} {} {}", kind, p.def().id(), t, (int) p.x(), (int) p.z(),
+                        (int) vx, (int) vy, (int) vz);
+                String only = System.getProperty("grandatlas.realmOnly", "");
+                if (!only.isBlank() && !java.util.Arrays.asList(only.split(",")).contains(kind + "_" + p.def().id())) continue;
+                VIEWS.add(new Object[] {"look_realm_" + kind + "_" + p.def().id(), vx, vy, vz, yaw, pitch});
+            }
         }
     }
 
@@ -77,6 +148,15 @@ public final class RiverLook {
     }
 
     private static void find(MinecraftServer server) {
+        if (Boolean.getBoolean("grandatlas.realmLook")) {
+            realmViews(CoreHandle.coreOf(server.overworld()));
+            if (!VIEWS.isEmpty()) {
+                VIEWS.add(0, VIEWS.get(0).clone());
+                VIEWS.get(0)[0] = "warmup";
+            }
+            found = true;
+            return;
+        }
         String at = System.getProperty("grandatlas.lookAt");
         if (at != null && !at.isBlank()) {
             // Fixed views instead of the river search: "name,x,y,z,yaw,pitch;..." (screenshots look_<name>.png).

@@ -67,11 +67,21 @@ public final class ThemeField {
     private final long salt;
     private final Climate climate;
     private final ConcurrentHashMap<Long, Theme> cells = new ConcurrentHashMap<>();
+    /** The world's realms (T2), or null for none. */
+    private final RealmField realms;
+    private final java.util.Map<String, ThemeDef> byId = new java.util.HashMap<>();
 
     public ThemeField(long seed, ThemeSpec spec, Climate climate) {
         this.spec = spec;
         this.salt = GradientNoise.mix(seed ^ 0x7E3E5F1E1DL);
         this.climate = climate;
+        this.realms = spec.realms().isEmpty() ? null : new RealmField(seed, spec.realms(), climate);
+        for (ThemeDef d : spec.themes()) byId.put(d.id(), d);
+    }
+
+    /** The world's realms (T2), or null if it has none. */
+    public RealmField realms() {
+        return realms;
     }
 
     public ThemeSpec spec() {
@@ -84,7 +94,7 @@ public final class ThemeField {
 
     /** The theme of square (i, j), or null if it has none. */
     public Theme cell(int i, int j) {
-        if (spec.isEmpty()) return null;
+        if (spec.noThemes()) return null;
         long key = ((long) i << 32) ^ (j & 0xFFFFFFFFL);
         Theme t = cells.get(key);
         if (t == null) {
@@ -112,6 +122,11 @@ public final class ThemeField {
             for (int k = 0; k < fits.length; k++) total += fits[k] = spec.themes().get(k).fit(c[1], c[2]);
         }
         if (total <= 0) return NOTHING;
+        // A realm's ground is its own: no theme has its heart there (one may still fade in over a realm's rim).
+        if (realms != null) {
+            RealmField.Hit rh = realms.at(x, z);
+            if (rh != null && rh.realm().edge(x, z) < 1.15) return NOTHING;
+        }
         double pick = unit(h, 4) * total;
         ThemeDef def = spec.themes().get(fits.length - 1);
         for (int k = 0; k < fits.length; k++) {
@@ -129,9 +144,34 @@ public final class ThemeField {
                 GradientNoise.mix(h ^ 0x51DEL));
     }
 
-    /** The theme pulling hardest at (x, z), or null where none does. */
+    /**
+     * The theme pulling hardest at (x, z), or null where none does. Over a realm (T2) this is the theme whose
+     * small places the realm's part there asks for (igloos in its snow), else the realm itself as a theme.
+     */
     public Hit at(double x, double z) {
-        if (spec.isEmpty()) return null;
+        Hit th = themeAt(x, z);
+        if (realms == null) return th;
+        RealmField.Hit rh = realms.at(x, z);
+        if (rh == null) return th;
+        double w = rh.weight();
+        ThemeDef def = null;
+        double cx = rh.realm().x(), cz = rh.realm().z(), r = rh.realm().radius();
+        if (rh.part() != null && !rh.part().def().places().isEmpty() && rh.partWeight() >= 0.3) {
+            def = byId.get(rh.part().def().places());
+            w = Math.max(w, rh.partWeight());
+            cx = rh.part().x();
+            cz = rh.part().z();
+            r = rh.part().r();
+        }
+        if (def == null) def = rh.realm().def().places().isEmpty() ? null : byId.get(rh.realm().def().places());
+        if (def == null) def = rh.realm().def().asTheme();
+        if (w <= 0 || th != null && th.weight() > w) return th;
+        return new Hit(new Theme(def, rh.realm().i(), rh.realm().j(), cx, cz, r, r, 0, 0, 0, 0, rh.realm().seed()), w);
+    }
+
+    /** The T1 theme pulling hardest at (x, z), realms aside. */
+    public Hit themeAt(double x, double z) {
+        if (spec.noThemes()) return null;
         double cell = spec.cell();
         int ci = (int) Math.floor(x / cell), cj = (int) Math.floor(z / cell);
         Theme best = null;
@@ -156,6 +196,15 @@ public final class ThemeField {
      */
     public void steer(double x, double z, double[] tw) {
         if (spec.isEmpty()) return;
+        // Over a realm the themes give way: their pull fades as the realm's grows, then the realm draws.
+        double keep = 1;
+        RealmField.Hit rh = realms == null ? null : realms.at(x, z);
+        if (rh != null) keep = 1 - rh.weight();
+        if (keep > 0 && !spec.noThemes()) steerThemes(x, z, tw, keep);
+        if (rh != null) realms.steer(x, z, tw);
+    }
+
+    private void steerThemes(double x, double z, double[] tw, double keep) {
         double cell = spec.cell();
         int ci = (int) Math.floor(x / cell), cj = (int) Math.floor(z / cell);
         Theme first = null, second = null;
@@ -177,8 +226,8 @@ public final class ThemeField {
                 }
             }
         }
-        if (second != null) pull(second.def(), w2, tw);
-        if (first != null) pull(first.def(), w1, tw);
+        if (second != null) pull(second.def(), w2 * keep, tw);
+        if (first != null) pull(first.def(), w1 * keep, tw);
     }
 
     private static void pull(ThemeDef d, double w, double[] tw) {

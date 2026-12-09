@@ -149,7 +149,7 @@ public final class Preview {
     }
 
     /** Lambert shading from the north-west, 45° up, at true vertical scale. */
-    private static double hillshade(ColumnSample[][] cols, int row, int col, int scale) {
+    static double hillshade(ColumnSample[][] cols, int row, int col, int scale) {
         int w = cols.length;
         double hl = cols[row][Math.max(0, col - 1)].height(), hr = cols[row][Math.min(w - 1, col + 1)].height();
         double hu = cols[Math.max(0, row - 1)][col].height(), hd = cols[Math.min(w - 1, row + 1)][col].height();
@@ -160,7 +160,7 @@ public final class Preview {
         return Math.max(0, (nx * lx + ny * ly + nz * lz) / len);
     }
 
-    private static int shadeRgb(int rgb, double shade) {
+    static int shadeRgb(int rgb, double shade) {
         double k = 0.35 + 0.85 * shade;
         int r = (int) Math.min(255, ((rgb >> 16) & 255) * k);
         int g = (int) Math.min(255, ((rgb >> 8) & 255) * k);
@@ -171,7 +171,7 @@ public final class Preview {
     private static final double[] STOPS = {AtlasCore.SEA_LEVEL, 100, 180, 300, 450, 600, 760, 900};
     private static final int[] COLORS = {0xC8C08A, 0x5A8C3C, 0x7FA050, 0xA89A62, 0x8C7458, 0x86807A, 0xC8C8C8, 0xFFFFFF};
 
-    private static int hypsometric(double h) {
+    static int hypsometric(double h) {
         for (int i = 1; i < STOPS.length; i++) {
             if (h < STOPS[i]) {
                 return mix(COLORS[i - 1], COLORS[i], (h - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1]));
@@ -180,12 +180,12 @@ public final class Preview {
         return COLORS[COLORS.length - 1];
     }
 
-    private static int water(double h) {
+    static int water(double h) {
         double depth = Math.min(1, (AtlasCore.SEA_LEVEL - h) / 120.0);
         return mix(0x4F9FD8, 0x0A1F55, depth);
     }
 
-    private static int mix(int a, int b, double t) {
+    static int mix(int a, int b, double t) {
         t = Math.max(0, Math.min(1, t));
         int r = (int) (((a >> 16) & 255) + t * (((b >> 16) & 255) - ((a >> 16) & 255)));
         int g = (int) (((a >> 8) & 255) + t * (((b >> 8) & 255) - ((a >> 8) & 255)));

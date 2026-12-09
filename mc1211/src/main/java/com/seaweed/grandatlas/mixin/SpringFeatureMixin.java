@@ -40,6 +40,14 @@ public abstract class SpringFeatureMixin {
                 return;
             }
         }
+        // No spring out of a sculpted face (core/Sculpt: a cleft's walls, an undercut): a lava fall down
+        // the twin peaks' cleft, 2026-12-07.
+        for (int[] d : new int[][] {{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}}) {
+            if (core.column(origin.getX() + d[0], origin.getZ() + d[1]).sculpt() != null) {
+                cir.setReturnValue(false);
+                return;
+            }
+        }
         if (origin.getY() <= core.column(origin.getX(), origin.getZ()).surfaceY() + 2) return;
         if ((GradientNoise.mix(GradientNoise.hash(0x5F121L, origin.getX(), origin.getY(), origin.getZ())) & 7) != 0) cir.setReturnValue(false);
     }

@@ -39,18 +39,43 @@ public record FloorRegions(List<Count> guaranteed, List<Weighted> fill, double d
 
     /**
      * The themes a world uses (docs/THEMES.md): theme types ({@code data/<ns>/grandatlas/theme/}), one of
-     * which may settle in each {@code cell}-block square, with {@code chance}, where it suits the climate.
+     * which may settle in each {@code cell}-block square, with {@code chance}, where it suits the climate;
+     * and the storybook realms over them ({@link Realms}), if any.
      */
-    public record Themes(List<ResourceLocation> list, double cell, double chance) {
+    public record Themes(List<ResourceLocation> list, double cell, double chance, java.util.Optional<Realms> realms) {
         public Themes {
             list = List.copyOf(list);
         }
 
+        /** Without realms. */
+        public Themes(List<ResourceLocation> list, double cell, double chance) {
+            this(list, cell, chance, java.util.Optional.empty());
+        }
+
         public static final Codec<Themes> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ResourceLocation.CODEC.listOf().fieldOf("list").forGetter(Themes::list),
+                ResourceLocation.CODEC.listOf().optionalFieldOf("list", List.of()).forGetter(Themes::list),
                 Codec.doubleRange(1024, 65536).optionalFieldOf("cell", 5000.0).forGetter(Themes::cell),
-                Codec.doubleRange(0, 1).optionalFieldOf("chance", 0.85).forGetter(Themes::chance)
+                Codec.doubleRange(0, 1).optionalFieldOf("chance", 0.85).forGetter(Themes::chance),
+                Realms.CODEC.optionalFieldOf("realms").forGetter(Themes::realms)
         ).apply(i, Themes::new));
+    }
+
+    /**
+     * The storybook realms a world uses (docs/THEMES.md, T2): realm types ({@code data/<ns>/grandatlas/realm/}),
+     * one of which may settle in each {@code cell}-block square (widened to hold the largest), with
+     * {@code chance}; {@code flagship_share} of them are flagships.
+     */
+    public record Realms(List<ResourceLocation> list, double cell, double chance, double flagshipShare) {
+        public Realms {
+            list = List.copyOf(list);
+        }
+
+        public static final Codec<Realms> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.listOf().fieldOf("list").forGetter(Realms::list),
+                Codec.doubleRange(4096, 131072).optionalFieldOf("cell", 16000.0).forGetter(Realms::cell),
+                Codec.doubleRange(0, 1).optionalFieldOf("chance", 0.85).forGetter(Realms::chance),
+                Codec.doubleRange(0, 1).optionalFieldOf("flagship_share", 0.22).forGetter(Realms::flagshipShare)
+        ).apply(i, Realms::new));
     }
 
     public record Count(ResourceLocation region, int count) {

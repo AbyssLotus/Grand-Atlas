@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand Atlas Realms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the same naturalist's atlas as the T1 page, now a storybook atlas: plain, warm, a little grand.
+   IDEA: the fold-out map at the front of a fantasy novel: one realm per plate, its parts named on the land.
+   PICTURE: a shaded relief map of each realm, drawn live, with every part labelled and pinned (fixed) or ringed (wanders).
+   COLOUR and TYPE: each realm brings its own colour (crown gold, ash ember, glass amber, fey violet); Alegreya + Alegreya Sans.
+   LAYOUT: phone first: title, how realms work, realm tabs, the map, the realm brief, then the chosen part with its vote. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1e8,#121a15);--panel:light-dark(#ffffff,#1b2620);--ink:light-dark(#1d261f,#e8eee6);
+--soft:light-dark(#5a6a5c,#a9b8aa);--line:light-dark(#d5ddd1,#2c3a31);--moss:light-dark(#3f6b33,#8fc178);--fire:#e8892b;
+--ok:light-dark(#2f7a3b,#78c987);--chg:light-dark(#9a6a08,#f0c25a);--no:light-dark(#a1312a,#ef8a80);--realm:#d7b24a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+header,.wrap,footer{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+header{padding-top:20px;padding-bottom:6px}
+h1{font:700 clamp(30px,6vw,46px)/1.05 Alegreya,Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 32px/1.1 Alegreya,Georgia,serif;margin:0 0 4px}
+h3{font:700 20px/1.2 Alegreya,Georgia,serif;margin:18px 0 8px}
+h4{font:700 16px/1.3 "Alegreya Sans";margin:12px 0 4px}
+.lede{margin:0;color:var(--soft);max-width:70ch}.tally{margin-top:10px;font-weight:700}
+.sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:8px 0 6px}
+.sys div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.sys b{display:block;font:700 17px Alegreya,serif;margin-bottom:2px}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:var(--ok);margin-left:4px}
+details.sysv{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:6px 0 14px}
+details.sysv summary{cursor:pointer;font-weight:700;min-height:28px}
+.tabs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0 12px}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+padding:0 16px;height:48px;font:700 16px "Alegreya Sans",sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer}
+.chip[aria-current=true]{border-color:var(--realm);box-shadow:inset 0 0 0 2px var(--realm)}
+.chip small{font-weight:500;color:var(--soft)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.dot.approve{background:var(--ok)}.dot.change{background:var(--chg)}.dot.reject{background:var(--no)}
+main{display:grid;gap:18px;padding-bottom:24px}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.mapcard{position:sticky;top:12px}}
+.mapcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.map{position:relative;aspect-ratio:1/1;max-height:76vh;margin:0 auto;background:#3d6fae}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
+.lbl{position:absolute;transform:translate(-50%,-50%);border:0;border-radius:8px;padding:3px 8px;min-height:28px;
+background:rgba(20,24,20,.78);color:#fff;font:700 13px/1.15 "Alegreya Sans",sans-serif;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.lbl.fixed::before{content:"";width:8px;height:8px;border-radius:50%;background:#ffd257;box-shadow:0 0 0 2px #000}
+.lbl.wanders{outline:1.5px dashed rgba(255,255,255,.85);outline-offset:1px}
+.lbl[aria-current=true]{background:var(--realm);color:#141414}
+.lbl .d{width:8px;height:8px;border-radius:50%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.pin{width:9px;height:9px;border-radius:50%;background:#ffd257;box-shadow:0 0 0 2px #000}.ring{width:14px;height:10px;border:1.5px dashed var(--soft);border-radius:6px}
+.side{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card.brief{border-left:6px solid var(--realm)}
+.line{margin:0 0 12px;color:var(--soft)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}dt{font-weight:700}dd{margin:0}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+.src{font-size:13px;font-weight:700;color:light-dark(#7a4f0a,#f3c06a)}
+.parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.parts button{height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px "Alegreya Sans";cursor:pointer;display:flex;gap:6px;align-items:center}
+.parts button[aria-current=true]{border-color:var(--realm);box-shadow:inset 0 0 0 2px var(--realm)}
+.seg,.vote{display:grid;gap:8px;margin-top:10px}.seg{grid-template-columns:1fr 1fr}.vote{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button,.vote button{height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 15px "Alegreya Sans";cursor:pointer;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--realm);color:#141414;border-color:var(--realm)}
+.vote button[aria-pressed=true][data-v=approve]{background:var(--ok);color:#fff;border-color:var(--ok)}
+.vote button[aria-pressed=true][data-v=change]{background:var(--chg);color:#1d1500;border-color:var(--chg)}
+.vote button[aria-pressed=true][data-v=reject]{background:var(--no);color:#fff;border-color:var(--no)}
+label{display:block;font-weight:700;margin:12px 0 6px}
+textarea{width:100%;min-height:80px;font:16px/1.4 "Alegreya Sans";padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.save{height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--moss);color:light-dark(#fff,#0f1a10);font:700 15px "Alegreya Sans";cursor:pointer}
+.status{font-size:14px;color:var(--soft)}
+.banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--chg);font-size:14px}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+footer{padding-bottom:28px;color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Themes, part two: storybook realms</h1>
+  <p class="lede">Proposed realms for Grand Atlas (phase T2). A realm is a whole land with parts it always has: a castle on its hill, a volcano, a plateau, each shaping the ground itself, with a landmark worth the journey. Every realm is an original design. Approve, change or reject each realm and each part, and say whether a part keeps its place on the map or may wander. Nothing is built until you approve.</p>
+  <div class="tally" id="tally">Loading your votes…</div>
+</header>
+<div class="wrap">
+  <div id="banner" class="banner" hidden></div>
+  <nav class="tabs" id="tabs" aria-label="Realms"></nav>
+  <main>
+    <section class="mapcard" aria-label="Realm map">
+      <div class="map" id="map"><canvas id="cv"></canvas></div>
+      <div class="legend"><span><i class="pin"></i>Fixed place</span><span><i class="ring"></i>May wander</span><span id="scale"></span><span>North is up</span></div>
+    </section>
+    <div class="side">
+      <section class="card brief" id="brief" aria-live="polite"></section>
+      <section class="card" id="part" aria-live="polite"></section>
+    </div>
+  </main>
+  <h3>How every realm works</h3>
+  <div class="sys">
+    <div><b>Floor plan</b>Each realm has a map of where its parts go. Fixed parts always keep their compass place; the rest wander a little, so no two copies are the same.</div>
+    <div><b>The land is shaped</b>Parts raise plateaus, volcanoes and mountain rings, or sink lake basins, before the rivers are routed, so water flows round them naturally. Edges blend into the hills.</div>
+    <div><b>All or nothing</b>If any required part can't fit (too much sea, say), the realm isn't placed there at all. There are never half realms.</div>
+    <div><b>Planned sightlines</b>Landmarks go on the best high ground and must see each other: small hills in the way are shaved down and big trees kept out of a thin view lane. Checked with screenshots from each viewpoint.</div>
+    <div><b>Structures</b>Ruins are built from rules (forgiving and always different), towns from Minecraft's own village pieces re-skinned, hero builds from licensed packs by real builders (credited, asked first) or snapped from small kits. Each one is reviewed in 3D before it goes in.</div>
+    <div><b>One feeling throughout</b>Each part pushes its own climate and biomes, and the small places you've already approved (igloos, oases, campsites) fill in where they fit.</div>
+    <div><b>Flagship realms</b><span class="tag">Decided</span><br>15 to 30% of all realms are flagships, 8 to 10 km across; the rest are 3 to 6 km. Realms share the map with T1 themes, bringing the themed world toward half.</div>
+    <div><b>Paths</b><span class="tag">Decided</span><br>Laid absolutely last. They follow rivers and valleys and bend only for a reason: round a hill, along a bank, over a bridge at a narrow point.</div>
+    <div><b>Sky and depths</b><span class="tag">Decided</span><br>Floating islands above and a great cavern below are noted as important and saved for a later polish pass. This round is the surface only.</div>
+  </div>
+  <details class="sysv"><summary>Your verdict on how realms work, and ideas for other realms</summary><div id="sysvote"></div></details>
+</div>
+<footer>The maps are drawings of one possible copy of each realm, not a real seed: real realms are shaped by the land they land on. All blocks are vanilla. Names are working names. Your verdicts, notes and fixed-or-wanders choices save to this page, where Claude reads them.</footer>
+
+<script>
+{
+const SRC={rules:"Built from rules (ruin)",vanilla:"Minecraft's own pieces, re-skinned",pack:"Licensed pack if a good one exists, else kit",kit:"Snapped from a small kit",land:"The land itself",none:"No build"};
+// ---------- the realms ----------
+const W=[
+ {k:"crown",n:"The Crownlands",kind:"Flagship",size:"8–10 km across",km:9,col:"#d7b24a",ground:[118,170,82],
+  l:"A whole kingdom in one realm: a ruined castle on its hill at the centre, a plateau to the south that looks out over everything, and a different land in every direction.",
+  feel:"Green rolling fields in the middle; snow to the north-west, fire to the north-east, sand to the south-west, rain and falling water to the east and south-east.",
+  often:"A flagship: 15 to 30% of realms are flagships, shared between the flagship designs.",
+  fav:"Igloos and frozen ponds in the snow, oases and caravan camps in the desert, grottoes and bamboo in the tropics, campsites and fairy circles in the fields.",
+  extra:"A lookout tower in each part to climb and see it laid out below; a few dozen small shrines worth a detour; roadside camps and stables along the paths.",
+  parts:[
+  {k:"castle",n:"Crown Hill",x:0,y:0.1,r:0.15,shape:"hill",bio:[130,140,110],anchor:"fixed",
+   what:"A lone hill at the dead centre, ringed by a moat and the ruins of the old city.",land:"A broad hill raised from the fields, a water ring round its foot.",
+   mark:"A great ruined castle with a tall keep, the biggest build in the realm, seen from the plateau and from most of the kingdom.",src:"pack",pos:"Always the centre."},
+  {k:"plateau",n:"The Cradle",x:-0.05,y:-0.58,r:0.22,shape:"plateau",bio:[110,165,80],anchor:"fixed",
+   what:"A great raised table of meadow and old ruins, cliffs on every side and only a couple of ways down.",land:"Lifted high, sheer cliff walls, a ramp or two and a waterfall off one edge.",
+   mark:"A ruined temple on its highest edge, looking straight north to the castle.",src:"rules",pos:"Always south-centre, south of the castle."},
+  {k:"forest",n:"The Sleeping Wood",x:0,y:0.52,r:0.22,shape:"forest",bio:[44,92,48],anchor:"fixed",
+   what:"Old, dense, dark forest that gets darker toward its heart, black fog where the light fails, easy to lose your way.",land:"Left as rolling forest; the fog and the trees do the work.",
+   mark:"A blade set in stone at the heart, under one enormous tree.",src:"rules",pos:"North of the castle."},
+  {k:"volcano",n:"Emberhorn",x:0.58,y:0.55,r:0.27,shape:"cone",bio:[92,80,74],anchor:"fixed",
+   what:"A volcano that dominates the north-east sky, smoke over its crater, lava running down one flank.",land:"A cone rising out of scorched stone and basalt, a crater of lava at the top.",
+   mark:"A forge-hall built into the slope, glowing at night.",src:"kit",pos:"North-east."},
+  {k:"snow",n:"The White Reach",x:-0.58,y:0.55,r:0.3,shape:"range",bio:[236,240,244],anchor:"fixed",
+   what:"A high range of snowy peaks and frozen valleys.",land:"A wall of jagged high peaks, snowfields and taiga below.",
+   mark:"A frozen watch-hall in a high pass.",src:"kit",pos:"North-west, never touching the volcano."},
+  {k:"desert",n:"The Amber Waste",x:-0.6,y:-0.35,r:0.32,shape:"dunes",bio:[222,196,130],anchor:"fixed",
+   what:"Dune country with rocky mesa highlands along its northern side.",land:"Dunes, with mesas and canyons where it meets the hills.",
+   mark:"A walled town round an oasis.",src:"vanilla",pos:"South-west."},
+  {k:"water",n:"Veilfall Gorge",x:0.76,y:0.06,r:0.22,shape:"gorge",bio:[96,150,110],anchor:"wanders",
+   what:"Deep gorges and cliffs with a run of designed set-piece waterfalls: the realm's water showpiece.",land:"Raised cliffs cut by a gorge, the river dropping in steps.",
+   mark:"A stone village of bridges and walkways on the gorge walls, among the falls.",src:"kit",pos:"East, anywhere along that side."},
+  {k:"valley",n:"Hollowvale",x:0.42,y:-0.06,r:0.12,shape:"valley",bio:[110,150,80],anchor:"wanders",
+   what:"A hidden valley between cliffs, reached by a narrow cut.",land:"A small valley sunk between steep ridges.",
+   mark:"A small village with lanterns and terraced gardens.",src:"vanilla",pos:"East of the castle."},
+  {k:"peaks",n:"The Sundered Pair",x:0.32,y:-0.4,r:0.16,shape:"peaks",bio:[140,150,130],anchor:"fixed",
+   what:"Two tall cliff-faced peaks split by a narrow gap, a river running out through it, an old stone bridge before them. Your pick from the example.",land:"Two sheer peaks raised side by side with a deep cleft between; the river is routed through the cleft.",
+   mark:"The peaks themselves, plus a long ruined bridge with broken statues on the river in front.",src:"land",pos:"East of the plateau, south-east of the castle."},
+  {k:"lake",n:"The Long Mere",x:0.36,y:-0.82,r:0.2,shape:"basin",bio:[110,165,90],anchor:"wanders",
+   what:"A great lake where the rivers gather, with an island and a long broken bridge.",land:"A basin sunk to fill with water, an island left standing.",
+   mark:"A ruin on the island.",src:"rules",pos:"South, below the plateau and the peaks."},
+  {k:"tropics",n:"Greenmarch",x:0.78,y:-0.55,r:0.24,shape:"jungle",bio:[52,128,58],anchor:"wanders",
+   what:"Warm, wet jungle country with rain, cliffs and waterfalls.",land:"Rolling hills; jungle and bamboo.",
+   mark:"No single landmark: overgrown shrines and grottoes throughout.",src:"none",pos:"South-east."},
+  {k:"fields",n:"The Crown Fields",x:-0.25,y:-0.06,r:0.16,shape:"fields",bio:[118,170,82],anchor:"fixed",
+   what:"The open green heart that ties it all together: meadows, scattered trees, ruins and paths.",land:"Grand Atlas's own hills, left as they are, so every copy differs.",
+   mark:"Lookout towers, roadside ruins, old battlefields.",src:"rules",pos:"Everywhere between the other parts."}
+ ]},
+ {k:"ash",n:"The Ashen Reach",kind:"Standard",size:"3–6 km across",km:5,col:"#e0663a",ground:[78,74,72],
+  l:"A dead land walled in by a ring of jagged black mountains, one gated pass the only way in, a black spire at its heart.",
+  feel:"Hot, dry and lifeless inside: ash, basalt, blackstone and lava cracks; a dead marsh before the gate.",
+  often:"Standard realm.",fav:"Bone yards and boulder scree; nothing green inside the ring.",extra:"Watch posts along the ring's crest; broken siege camps outside the pass.",
+  ring:{gate:-Math.PI/2},
+  parts:[
+  {k:"ring",n:"The Teeth",x:-0.62,y:0.62,r:0.16,shape:"none",bio:[60,58,60],anchor:"fixed",
+   what:"A ring of jagged black mountains round the whole realm, steep inside and out.",land:"A raised ring of sharp peaks, with one gap.",
+   mark:"The ring itself; watch posts on its crest.",src:"land",pos:"The whole edge of the realm."},
+  {k:"gate",n:"The Iron Jaw",x:0,y:-0.88,r:0.12,shape:"gate",bio:[70,66,66],anchor:"wanders",
+   what:"The one pass through the ring, closed by a gate fortress.",land:"A gap cut through the ring, its floor levelled.",
+   mark:"A gate fortress of blackstone spanning the pass.",src:"kit",pos:"On the side facing the most land."},
+  {k:"plain",n:"The Ash Plain",x:-0.3,y:-0.28,r:0.14,shape:"none",bio:[78,74,72],anchor:"fixed",
+   what:"The wide floor inside the ring: ash, basalt and blackstone, cut by glowing lava cracks.",land:"Flattened, with lava cracks across it.",
+   mark:"None: the emptiness is the point.",src:"none",pos:"Everything inside the ring."},
+  {k:"spire",n:"The Cinder Spire",x:0.04,y:0.06,r:0.11,shape:"spire",bio:[40,36,38],anchor:"fixed",
+   what:"A black tower rising from a rocky base at the very centre, seen from anywhere in the realm.",land:"A rocky knoll for it to stand on.",
+   mark:"The spire: tall, black, with a light at its top.",src:"pack",pos:"Always the centre."},
+  {k:"fire",n:"The Smouldering Mount",x:0.42,y:0.36,r:0.22,shape:"cone",bio:[70,60,58],anchor:"wanders",
+   what:"A lone fire mountain inside the ring, lava streams down its side.",land:"A cone with a lava crater.",
+   mark:"A forge cave in its side.",src:"rules",pos:"Inside the ring, off centre."},
+  {k:"marsh",n:"The Grieving Fen",x:0,y:-1.14,r:0.16,shape:"marsh",bio:[92,98,78],anchor:"wanders",
+   what:"A dead marsh of grey water and pale lights just outside the pass.",land:"Low, wet ground with grey pools.",
+   mark:"Sunken stones and dead trees.",src:"rules",pos:"Always just outside the gate."}
+ ]},
+ {k:"glass",n:"The Glass Waste",kind:"Standard",size:"3–6 km across",km:5,col:"#e9a73b",ground:[226,198,132],
+  l:"The deepest desert in the world: towering dunes, a refuge carved into a cliff, the bones of something enormous and the tops of a buried city.",
+  feel:"Hotter and drier than anywhere: dunes, salt flats and patches of sand fused into glass.",
+  often:"Standard realm.",fav:"Oases, sunken ruins, caravan camps and bone yards.",extra:"Wind-cut rock arches; caravan trails between the refuge and the oases.",
+  parts:[
+  {k:"dunes",n:"The Deep Dunes",x:-0.25,y:-0.6,r:0.18,shape:"none",bio:[226,198,132],anchor:"fixed",
+   what:"The tallest dunes in the world, ridge after ridge.",land:"Big dune ridges over the whole realm.",
+   mark:"None: the dunes are the landmark.",src:"land",pos:"The whole realm."},
+  {k:"refuge",n:"Stonecradle Refuge",x:-0.55,y:0.35,r:0.22,shape:"mesa",bio:[176,120,84],anchor:"wanders",
+   what:"A long rock wall rising from the sand, a refuge carved into its face.",land:"A long mesa wall with a sheer face.",
+   mark:"Rooms, windows, ladders and ledges cut into the cliff, a cistern below.",src:"rules",pos:"Wherever the mesa stands."},
+  {k:"fossil",n:"The Leviathan Ribs",x:0.36,y:0.45,r:0.13,shape:"ribs",bio:[226,198,132],anchor:"wanders",
+   what:"Giant ribs arching out of the sand, a skull half buried.",land:"Left as dunes.",
+   mark:"The skeleton, built of bone blocks.",src:"rules",pos:"Anywhere in the dunes."},
+  {k:"salt",n:"The White Pan",x:0.45,y:-0.34,r:0.24,shape:"pan",bio:[238,236,228],anchor:"wanders",
+   what:"A dead flat salt pan, blinding white.",land:"Flattened to a level white floor.",
+   mark:"Old stakes and a lost caravan's remains.",src:"rules",pos:"Low ground in the realm."},
+  {k:"city",n:"The Sunken Domes",x:-0.12,y:-0.18,r:0.17,shape:"domes",bio:[214,186,120],anchor:"fixed",
+   what:"The tops of a buried city: domes, towers and arches poking out of the sand, a few ways down inside.",land:"Left as dunes, the city sunk into them.",
+   mark:"The domes and towers, with a few rooms you can enter.",src:"kit",pos:"Near the centre."},
+  {k:"glass",n:"The Glassfield",x:0.08,y:0.22,r:0.28,shape:"glass",bio:[226,198,132],anchor:"wanders",
+   what:"Patches where lightning fused the sand to glass, glinting in the sun.",land:"No change.",
+   mark:"Glass streaks and lumps, tinted.",src:"rules",pos:"Scattered over the realm."}
+ ]},
+ {k:"fey",n:"The Fey Hollow",kind:"Standard",size:"3–6 km across",km:4,col:"#a57be0",ground:[70,110,70],
+  l:"A strange, dim wood of giant mushrooms round a stone circle on a mound, a glowing pool and barrow hills. Optional: keep it or drop it.",
+  feel:"Mild and damp, mossy and dim; darker toward the court.",
+  often:"Standard realm.",fav:"Fairy circles, flower meadows and fallen giants.",extra:"Lights in the dark at night; rings of stones in clearings.",
+  parts:[
+  {k:"court",n:"The Ring Court",x:0,y:0,r:0.13,shape:"mound",bio:[90,130,80],anchor:"fixed",
+   what:"A stone circle on a low mound at the centre of the wood.",land:"A low round mound.",
+   mark:"The stone circle, with a flat altar stone.",src:"rules",pos:"Always the centre."},
+  {k:"capwood",n:"Capwood",x:-0.32,y:-0.48,r:0.16,shape:"none",bio:[120,80,140],anchor:"fixed",
+   what:"A forest of giant mushrooms round the court, dim and mossy.",land:"Left as gentle hills.",
+   mark:"Huge mushrooms, some hollowed.",src:"rules",pos:"All round the court."},
+  {k:"pool",n:"Moonmere",x:0.45,y:-0.3,r:0.15,shape:"basin",bio:[70,110,70],anchor:"wanders",
+   what:"A still pool with light glowing up from its bed.",land:"A small basin of water.",
+   mark:"Glowing stones under the water.",src:"rules",pos:"Inside the wood."},
+  {k:"barrows",n:"Barrow Hills",x:-0.45,y:0.35,r:0.22,shape:"mounds",bio:[88,130,72],anchor:"wanders",
+   what:"Grassy burial mounds with stone doorways, a few open.",land:"Small round mounds.",
+   mark:"Stone passages into the mounds.",src:"rules",pos:"Inside the wood."}
+ ]}
+];
+
+// ---------- the map drawing ----------
+function hsh(i,j,s){let n=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296}
+function vn(x,y,s){const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,f=t=>t*t*(3-2*t);
+ return (hsh(i,j,s)*(1-f(u))+hsh(i+1,j,s)*f(u))*(1-f(v))+(hsh(i,j+1,s)*(1-f(u))+hsh(i+1,j+1,s)*f(u))*f(v)}
+function fbm(x,y,s){let a=0,f=1,w=0.5;for(let o=0;o<5;o++){a+=vn(x*f,y*f,s+o)*w;f*=2;w*=0.5}return a/0.96875}
+const bump=t=>t<1?(1-t*t)**2:0, sm=(a,b,t)=>{const k=Math.max(0,Math.min(1,(t-a)/(b-a)));return k*k*(3-2*k)};
+const VIEW=1.3, SEA=0.13;
+function field(realm,x,y){
+ const ang=Math.atan2(y,x),rr=Math.hypot(x,y)/(1+0.07*Math.sin(ang*3+1)+0.05*Math.sin(ang*5));
+ const inside=sm(1.12,0.92,rr);
+ let h=0.3+0.34*(fbm(x*1.8+5,y*1.8,3)-0.5)+0.06*inside, lava=false, white=0, glass=false;
+ let col=[150,170,128], wsum=0, acc=[0,0,0];
+ if(realm.ring){let da=Math.abs(((ang-realm.ring.gate)+Math.PI*3)%(Math.PI*2)-Math.PI);
+  const gap=1-bump(da/0.2), rid=0.55+0.7*Math.abs(fbm(x*6,y*6,9)-0.5)*2;h+=0.85*bump(Math.abs(rr-0.9)/0.14)*rid*gap;
+  if(rr<0.8){h=0.22+0.05*(h-0.3);if(Math.abs(fbm(x*5,y*5,4)-0.5)<0.012)lava=true}}
+ for(const p of realm.parts){const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy),t=d/p.r;
+  switch(p.shape){
+   case"hill":h+=0.32*bump(t);if(Math.abs(t-1.05)<0.08)h=Math.min(h,0.1);break;
+   case"plateau":{const e=d/(p.r*(1+0.12*Math.sin(Math.atan2(dy,dx)*4))),k=sm(1,0.88,e);h=h*(1-k)+(0.66+0.04*fbm(x*8,y*8,2))*k;break}
+   case"mesa":{const e=Math.hypot(dx/1.7,dy*1.4)/p.r,k=sm(1,0.9,e);h=h*(1-k)+0.55*k;break}
+   case"cone":h+=0.9*Math.max(0,1-t)**1.5;if(t<0.15){h-=0.2*(1-t/0.15);lava=true}
+    else if(t<0.9&&Math.abs(dx+dy*0.3)<0.012&&dy<0)lava=true;break;
+   case"range":h+=0.7*bump(t*0.92)*(0.45+Math.abs(fbm(x*7,y*7,6)-0.5)*2.4);break;
+   case"gorge":h+=0.34*bump(t*0.85);if(t<1.1&&Math.abs(dy-0.035*Math.sin(dx*30))<0.022)h=0.08;break;
+   case"valley":h+=0.4*bump(t*0.8)*(1-bump(t*1.9));break;
+   case"peaks":{for(const s of[-1,1]){const q=Math.hypot(dx-s*0.42*p.r,dy*0.8)/(0.42*p.r);h+=1.05*Math.max(0,1-q)**1.1}
+    if(Math.abs(dx)<0.014&&dy<0.5*p.r&&dy>-2.2*p.r)h=Math.min(h,0.08);break}
+   case"basin":h-=0.36*bump(t);if(Math.hypot(dx-0.32*p.r,dy)<0.22*p.r)h=Math.max(h,0.24);break;
+   case"dunes":if(t<1.3){const k=bump(t/1.3);h=h*(1-k)+(0.22+0.035*Math.sin(x*55+fbm(x*3,y*3,8)*9))*k}break;
+   case"gate":h=Math.max(h,0.25*bump(t)+0.2);break;
+   case"spire":h+=0.5*bump(t*1.4);break;
+   case"marsh":if(t<1.2){h=0.13+0.04*(fbm(x*12,y*12,5)-0.5);}break;
+   case"pan":if(t<1.1){const k=sm(1.1,0.8,t);h=h*(1-k)+0.16*k;white=Math.max(white,k)}break;
+   case"glass":if(t<1&&fbm(x*16,y*16,12)>0.68)glass=true;break;
+   case"mound":h+=0.16*bump(t);break;
+   case"mounds":if(t<1)h+=0.12*Math.max(0,fbm(x*14,y*14,13)-0.55)*6;break;
+  }
+  const w=bump(d/(p.r*1.55));acc[0]+=p.bio[0]*w;acc[1]+=p.bio[1]*w;acc[2]+=p.bio[2]*w;wsum+=w}
+ const g=realm.ground,b=wsum>0?[acc[0]/wsum,acc[1]/wsum,acc[2]/wsum]:g,bw=Math.min(1,wsum);
+ let c=[g[0]*(1-bw)+b[0]*bw,g[1]*(1-bw)+b[1]*bw,g[2]*(1-bw)+b[2]*bw];
+ if(white)c=c.map(v=>v*(1-white)+236*white);
+ if(h>0.7)c=c.map((v,i)=>v*0.5+[230,232,236][i]*0.5*Math.min(1,(h-0.7)*4)+v*0.5*(1-Math.min(1,(h-0.7)*4)));
+ c=c.map((v,i)=>v*inside+[150,170,128][i]*(1-inside));
+ if(glass)c=[150,210,205];if(lava)c=[255,110,30];
+ return {h,c,lava,inside}}
+const cv=document.getElementById("cv"),mapEl=document.getElementById("map");let cur=W[0],part=null,hgrid=null;
+function drawMap(){
+ const Wpx=mapEl.clientWidth;if(!Wpx)return;const N=Math.min(360,Math.round(Wpx*0.75));cv.width=N;cv.height=N;const g=cv.getContext("2d"),img=g.createImageData(N,N);
+ const H=new Float32Array(N*N),C=new Array(N*N);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i/N*2-1)*VIEW,y=-(j/N*2-1)*VIEW,f=field(cur,x,y);H[j*N+i]=f.h;C[j*N+i]=f}
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,f=C[k],h=H[k];let c;
+  if(h<SEA&&!f.lava){const d=Math.min(1,(SEA-h)*7);c=[70-25*d,125-30*d,190-25*d]}
+  else{const hx=H[k+(i<N-1?1:0)]-H[k-(i>0?1:0)],hy=H[k+(j<N-1?N:0)]-H[k-(j>0?N:0)];const sh=Math.max(-95,Math.min(95,(-hx+hy)*N*2.2)),lift=(h-0.3)*70;c=f.c.map(v=>v*(0.92+h*0.25)+sh+lift*0.3)}
+  const o=k*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255}
+ g.putImageData(img,0,0);
+ // realm edge, wanderers' rings, the bridge before the twin peaks
+ const P=(x,y)=>[(x/VIEW+1)/2*N,(-y/VIEW+1)/2*N];
+ g.save();g.setLineDash([4,4]);g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1.4;g.beginPath();
+ for(let a=0;a<=64;a++){const t=a/64*Math.PI*2,r=1.02*(1+0.07*Math.sin(t*3+1)+0.05*Math.sin(t*5)),[px,py]=P(Math.cos(t)*r,Math.sin(t)*r);a?g.lineTo(px,py):g.moveTo(px,py)}g.stroke();
+ for(const p of cur.parts)if(anchorOf(p)=="wanders"&&p.shape!="none"){const [px,py]=P(p.x,p.y);g.beginPath();g.arc(px,py,p.r/VIEW/2*N*1.15,0,Math.PI*2);g.stroke()}
+ g.restore();
+ const pk=cur.parts.find(p=>p.k=="peaks");if(pk){const [a,b]=P(pk.x-0.07,pk.y-pk.r*1.5),[c2,d2]=P(pk.x+0.07,pk.y-pk.r*1.5);g.strokeStyle="#d8d2c0";g.lineWidth=3;g.beginPath();g.moveTo(a,b);g.lineTo(c2,d2);g.stroke()}
+ labels();
+ document.getElementById("scale").textContent=`About ${cur.km} km across`}
+function labels(){mapEl.querySelectorAll(".lbl").forEach(e=>e.remove());
+ for(const p of cur.parts){const b=document.createElement("button");b.type="button";b.className="lbl "+anchorOf(p);b.dataset.p=p.k;
+  b.setAttribute("aria-current",String(part&&part.k==p.k));b.style.left=((p.x/VIEW+1)/2*100)+"%";b.style.top=((-(p.y-p.r*0.55)/VIEW+1)/2*100)+"%";
+  b.textContent=p.n;mapEl.appendChild(b)}}
+new ResizeObserver(()=>{clearTimeout(drawMap.t);drawMap.t=setTimeout(drawMap,120)}).observe(mapEl);
+
+// ---------- briefs, parts and votes ----------
+const votes={};let db=null;const $=id=>document.getElementById(id);
+const pkey=(r,p)=>r.k+"_"+p.k, KEYS=["systems"].concat(W.map(r=>"realm_"+r.k),...W.map(r=>r.parts.map(p=>pkey(r,p))));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function anchorOf(p){const v=votes[pkey(cur,p)];return v&&v.anchor?v.anchor:p.anchor}
+function voteBox(key,ph){const v=votes[key]||{};return `<div class="vote" role="group" aria-label="Your verdict" data-key="${key}">`+
+ ["approve","change","reject"].map(s=>`<button type="button" data-v="${s}" aria-pressed="${v.status==s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")+`</div>
+ <label for="note_${key}">Notes for Claude</label><textarea id="note_${key}" data-key="${key}" placeholder="${ph||"What to change, add or drop"}"></textarea>
+ <div class="row"><button class="save" type="button" data-save="${key}">Save note</button><span class="status" id="st_${key}">${v.at?"Saved "+new Date(v.at).toLocaleString():""}</span></div>`}
+function tabs(){$("tabs").innerHTML=W.map(r=>`<button class="chip" type="button" data-r="${r.k}" aria-current="${r.k==cur.k}"><span class="dot ${votes["realm_"+r.k]?.status||""}"></span>${r.n} <small>${r.kind}</small></button>`).join("")}
+function tally(){const n=KEYS.filter(k=>votes[k]?.status).length,a=KEYS.filter(k=>votes[k]?.status=="approve").length;$("tally").textContent=`${n} of ${KEYS.length} decided · ${a} approved`}
+function fillNote(key){const ta=$("note_"+key);if(ta&&document.activeElement!==ta)ta.value=(votes[key]||{}).note||""}
+function partChips(){return `<div class="parts">${cur.parts.map(p=>`<button type="button" data-p="${p.k}" aria-current="${part&&p.k==part.k}"><span class="dot ${votes[pkey(cur,p)]?.status||""}"></span>${p.n}</button>`).join("")}</div>`}
+function showRealm(k){cur=W.find(r=>r.k==k)||W[0];document.documentElement.style.setProperty("--realm",cur.col);
+ $("brief").innerHTML=`<h2>${cur.n}</h2><p class="line">${cur.l}</p><dl>
+  <dt>Kind</dt><dd>${cur.kind}, ${cur.size}; the edge blends into ordinary land over a few hundred blocks</dd><dt>How often</dt><dd>${cur.often}</dd>
+  <dt>Feel</dt><dd>${cur.feel}</dd><dt>Small places</dt><dd>${cur.fav}</dd><dt>Also</dt><dd>${cur.extra}</dd></dl>
+  <h4>Its ${cur.parts.length} parts (tap one, here or on the map)</h4><div id="pchips">${partChips()}</div>
+  <h4>Your verdict on ${cur.n} as a whole</h4>${voteBox("realm_"+cur.k)}`;
+ fillNote("realm_"+cur.k);tabs();showPart(cur.parts[0].k,true);if(location.hash.slice(1)!=cur.k)history.replaceState(null,"","#"+cur.k)}
+function showPart(k,redraw){part=cur.parts.find(p=>p.k==k);const key=pkey(cur,part),a=anchorOf(part);
+ $("part").innerHTML=`<h2>${part.n}</h2><p class="line">${part.what}</p><dl>
+  <dt>The land</dt><dd>${part.land}</dd><dt>Landmark</dt><dd>${part.mark}</dd><dt>Built from</dt><dd><span class="src">${SRC[part.src]}</span></dd><dt>Place</dt><dd>${part.pos}</dd></dl>
+  <h4>On the map, this part…</h4><div class="seg" role="group" aria-label="Fixed or wanders" data-anchor="${key}">
+   <button type="button" data-a="fixed" aria-pressed="${a=="fixed"}">Keeps its place</button><button type="button" data-a="wanders" aria-pressed="${a=="wanders"}">May wander</button></div>
+  <h4>Your verdict on ${part.n}</h4>${voteBox(key)}`;
+ fillNote(key);const pc=$("pchips");if(pc)pc.innerHTML=partChips();if(redraw)drawMap();else labels();tally()}
+function refresh(){tabs();tally();const pc=$("pchips");if(pc)pc.innerHTML=partChips();
+ for(const k of KEYS){const box=document.querySelector(`.vote[data-key="${k}"]`);if(!box)continue;
+  box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String((votes[k]||{}).status==b.dataset.v)));fillNote(k);
+  const st=$("st_"+k);if(st&&votes[k]?.at)st.textContent="Saved "+new Date(votes[k].at).toLocaleString()}
+ const seg=document.querySelector("[data-anchor]");if(seg&&part){const a=anchorOf(part);seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.a==a)))}}
+function nameOf(key){if(key=="systems")return"How realms work";if(key.startsWith("realm_"))return W.find(r=>"realm_"+r.k==key).n;
+ for(const r of W)for(const p of r.parts)if(pkey(r,p)==key)return r.n+" · "+p.n;return key}
+async function save(key,patch){const v=Object.assign({},votes[key]||{},patch,{at:Date.now()});votes[key]=v;refresh();const st=$("st_"+key);if(st)st.textContent="Saving…";
+ try{if(db)await db.doc("votes/"+key).set({status:v.status||"",note:v.note||"",anchor:v.anchor||"",at:v.at,name:nameOf(key)});
+  else localStorage.setItem("ga-realm-votes",JSON.stringify(votes));if(st)st.textContent=db?"Saved for Claude":"Saved on this device only"}
+ catch(e){if(st)st.textContent="Could not save ("+(e&&e.code||"error")+"). Try again."}}
+document.addEventListener("click",e=>{
+ const r=e.target.closest("[data-r]");if(r){showRealm(r.dataset.r);return}
+ const p=e.target.closest("[data-p]");if(p){showPart(p.dataset.p);if(e.target.closest(".lbl")&&matchMedia("(max-width:959px)").matches)$("part").scrollIntoView({behavior:"smooth",block:"start"});return}
+ const a=e.target.closest("[data-a]");if(a){const key=a.parentElement.dataset.anchor;save(key,{anchor:a.dataset.a});drawMap();return}
+ const v=e.target.closest(".vote button");if(v){const key=v.parentElement.dataset.key;save(key,{status:v.dataset.v,note:($("note_"+key)||{}).value||""});return}
+ const sv=e.target.closest("[data-save]");if(sv){const key=sv.dataset.save;save(key,{note:($("note_"+key)||{}).value||""})}});
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(W.some(r=>r.k==k)&&k!=cur.k)showRealm(k)});
+
+$("sysvote").innerHTML=voteBox("systems","Anything about how realms work, or other realms you'd like (originals inspired by places you love)");fillNote("systems");
+showRealm(W.some(r=>r.k==location.hash.slice(1))?location.hash.slice(1):W[0].k);
+(async()=>{
+ const timer=setTimeout(()=>{if(!db)$("tally").textContent="Votes can't be reached yet; you can still decide, they'll save once connected."},10000);
+ try{db=window.claude&&await window.claude.use("db")}catch(e){db=null}
+ if(!db){clearTimeout(timer);try{Object.assign(votes,JSON.parse(localStorage.getItem("ga-realm-votes")||"{}"))}catch(e){}
+  $("banner").hidden=false;$("banner").textContent="Votes can't be saved to this page here, so they stay on this device. Open the page in the Claude app to save them for Claude.";refresh();drawMap();return}
+ db.collection("votes").onSnapshot(snap=>{clearTimeout(timer);let anch=false;snap.docs.forEach(d=>{const x=d.data();if(!x||!KEYS.includes(d.id))return;
+   const an=["fixed","wanders"].includes(x.anchor)?x.anchor:"";if((votes[d.id]||{}).anchor!==an)anch=true;
+   votes[d.id]={status:["approve","change","reject"].includes(x.status)?x.status:"",note:String(x.note||""),anchor:an,at:Number(x.at)||0}});refresh();if(anch)drawMap()},
+  err=>{clearTimeout(timer);$("tally").textContent="Votes couldn't load ("+esc(err.code)+"); try reopening the page."});
+})();
+}
+</script>
+</body>
+</html>

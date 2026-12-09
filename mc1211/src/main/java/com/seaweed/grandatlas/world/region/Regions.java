@@ -78,6 +78,7 @@ public final class Regions {
         modBus.addListener(DataPackRegistryEvent.NewRegistry.class, e -> {
             e.dataPackRegistry(RegionType.REGISTRY, RegionType.CODEC);
             e.dataPackRegistry(ThemeType.REGISTRY, ThemeType.CODEC);
+            e.dataPackRegistry(RealmType.REGISTRY, RealmType.CODEC);
         });
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, e -> startAll(e.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> WORLDS.clear());

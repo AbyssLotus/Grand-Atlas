@@ -1,0 +1,39 @@
+{
+  "size": [
+    3000,
+    4500
+  ],
+  "weight": 0.6,
+  "rotate": true,
+  "steer": {
+    "temperature": 0.25,
+    "humidity": 0.55,
+    "strength": 0.8
+  },
+  "region_density": 1.3,
+  "parts": [
+    {
+      "id": "court",
+      "angle": 0,
+      "dist": 0,
+      "size": 0.12,
+      "terrain": "shape:mound"
+    },
+    {
+      "id": "pool",
+      "angle": 120,
+      "dist": 0.5,
+      "size": 0.14,
+      "wander": 1,
+      "terrain": "shape:lake"
+    },
+    {
+      "id": "barrows",
+      "angle": 300,
+      "dist": 0.5,
+      "size": 0.2,
+      "wander": 1,
+      "terrain": "shape:mounds"
+    }
+  ]
+}

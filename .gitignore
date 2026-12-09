@@ -27,3 +27,9 @@ run-structures/
 run-biomes/
 run-bench/
 run-floor/
+
+# Terrain sweep runs (mc1211 terrainSweep): worlds and reports, never committed
+run-sweep/
+
+# Claude Code local state
+.claude/

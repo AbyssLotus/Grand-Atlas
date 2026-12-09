@@ -139,6 +139,9 @@ public final class AssetLibrary {
                     unknown++;
                     if (unknown <= 5) GrandAtlas.LOG.warn("Grand Atlas assets: {} names a block this game doesn't know: {}", file, s);
                 }
+                // The H2CO3 pack's birch mixes use diorite for white bark and andesite for its knots (the
+                // user, 2026-12-07: stone in the trees): birch wood instead, which re-skins with the rest.
+                if (file.equals("trees.bin") && (state.is(Blocks.DIORITE) || state.is(Blocks.ANDESITE))) state = Blocks.BIRCH_WOOD.defaultBlockState();
                 for (int r = 0; r < 4; r++) states[r][i] = state.rotate(ROTATIONS[r]);
             }
             int na = in.readInt();

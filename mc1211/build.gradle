@@ -52,6 +52,9 @@ neoForge {
     runs {
         client {
             client()
+            jvmArgument '-Xmx6G' // room for Distant Horizons and C2ME in run/mods (about 4 GB in use)
+            jvmArgument '-XX:+UseZGC' // DH stutters on G1
+            jvmArgument '-XX:+ZGenerational'
         }
         server {
             server()
@@ -103,6 +106,18 @@ neoForge {
             systemProperty 'grandatlas.benchX', (project.findProperty('benchX') ?: '256').toString() // chunk the square is centred on
             systemProperty 'grandatlas.benchZ', (project.findProperty('benchZ') ?: '256').toString()
             jvmArgument '-XX:StartFlightRecording=filename=gen.jfr,settings=profile,dumponexit=true'
+        }
+        // Generation faults in real blocks across the map and asset overlaps, then stops (debug/TerrainSweep). Its own
+        // game folder, run-sweep/, on the offline tools' seed; delete run-sweep/sweep before each run.
+        terrainSweep {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run-sweep')
+            systemProperty 'grandatlas.terrainSweep', 'true'
+            systemProperty 'grandatlas.sweepAt', (project.findProperty('sweepAt') ?: '').toString()
+            systemProperty 'grandatlas.sweepGrid', (project.findProperty('sweepGrid') ?: '8').toString()
+            systemProperty 'grandatlas.sweepAssets', (project.findProperty('sweepAssets') ?: '12000').toString()
+            jvmArgument '-Xmx6G'
         }
         // The floor API's test dimension, grandatlas:test_floor: generates it and checks its shape, then stops
         // (debug/FloorCheck, docs/FLOOR_API.md). Its own game folder; delete run-floor/floor before each run.
@@ -194,10 +209,14 @@ neoForge {
             programArgument '--quickPlaySingleplayer'
             programArgument 'river-test'
             systemProperty 'grandatlas.riverLook', 'true'
+            jvmArgument '-Xmx10G' // room for Distant Horizons and C2ME in run/mods
+            systemProperty 'grandatlas.realmLook', (project.findProperty('realmLook') ?: 'false').toString() // views of each realm's parts
+            systemProperty 'grandatlas.realmOnly', (project.findProperty('realmOnly') ?: '').toString() // realm views to take, kind_part,... (blank: all)
             systemProperty 'grandatlas.lookStructures', (project.findProperty('lookStructures') ?: '').toString()
             systemProperty 'grandatlas.riverX', (project.findProperty('riverX') ?: '0').toString()
             systemProperty 'grandatlas.riverZ', (project.findProperty('riverZ') ?: '0').toString()
             systemProperty 'grandatlas.lookAt', (project.findProperty('lookAt') ?: '').toString() // fixed views: -PlookAt="name,x,y,z,yaw,pitch;..."
+            systemProperty 'grandatlas.lookEvery', (project.findProperty('lookEvery') ?: '600').toString() // ticks a view (far views need longer)
         }
         // Screenshots the nearest site of each M2-expansion macro kind (client/MacroLook), then quits.
         macroLook {

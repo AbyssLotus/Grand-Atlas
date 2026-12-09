@@ -10,8 +10,8 @@ review (2026-12-05, `docs/proposals/themes_t1.html`):
 | Sand Sea (`grandatlas:sand_sea`) | hot and dry | temperature 0.75, humidity -0.6 | oases, sunken ruins, caravan camps |
 | Emerald Tropics (`grandatlas:emerald_tropics`) | hot and wet | temperature 0.72, humidity 0.62 | waterfall grottoes, bamboo groves, overgrown stepped shrines |
 
-Storybook themes (realms with required sub-areas and landmarks, T2) and water themes (T3) come later on
-the same layer.
+T2 (in progress) adds **storybook realms**: whole lands with parts they always have, laid out on a floor
+plan ([Realms](#realms-t2) below). Water themes (T3) come later on the same layer.
 
 ## How a theme works
 
@@ -84,9 +84,117 @@ theme (1 if not named), and `"theme_only": true` keeps it to the themes it names
 about 15 km, the nearest theme of a kind. In code: `AtlasCore.world().themes()` (`core/theme/ThemeField`):
 `at(x, z)` gives the theme pulling hardest and its weight, `cell(i, j)` the theme of a square.
 
+## Realms (T2)
+
+A **realm** is a storybook land, 3 to 10 km across, with parts it always has on a floor plan: a castle
+at the heart, a great plateau to its south, snow mountains north-west, and so on. Approved in the T2
+review (2026-12-07, `docs/proposals/themes_t2.html`). Designs are original: inspired by famous lands,
+with no names or pieces taken from them.
+
+| Realm | Size | Its parts |
+|---|---|---|
+| Crownlands (`grandatlas:crownlands`), flagship | 8 to 10 km | castle on a crowned hill (heart), great plateau (always due south), forest (north), volcano (NE), snow range (NW), desert (SW), misty needle country (E), a hidden valley, the Sundered Pair (two split peaks), a lake, tropics (SE) |
+| Ashen Reach (`grandatlas:ashen_reach`) | 3 to 6 km | a jagged mountain ring with one gate, a spire at the heart, a volcano, a marsh outside the gate |
+| Glass Waste (`grandatlas:glass_waste`) | 3 to 6 km | a dune sea throughout, a buried city near the heart, a salt pan, three refuge mesas |
+| Fey Hollow (`grandatlas:fey_hollow`) | 3 to 4.5 km | a court mound at the heart, a pool, barrows |
+
+### How a realm works
+
+- **Where.** The world is cut into squares wide enough to hold the largest realm between its neighbours
+  (16 km, or 1.7 times the widest realm). Each may hold one realm (chance 0.85), centred in the middle
+  of its square, so realms never touch. A realm needs room, not a climate: 72% of its disc on land, and
+  every required part's spot on land (its heart and 6 of 8 points round its rim). It is placed whole or
+  not at all; eight tries per square, half at its smallest size. Flagships are `flagship_share` of all
+  realms (16 to 27% on three seeds); a square that can't fit a flagship falls back to another realm.
+- **Floor plan.** Each part has a compass bearing (degrees clockwise from north), a distance and a size
+  as shares of the realm's radius. Fixed parts (`wander` 0) keep their place exactly; wandering parts
+  move up to about 25° round and 15% in or out, and no two parts overlap. Realms with `rotate` turn their
+  whole plan; the Crownlands never do, so the plateau is always south of the castle.
+- **Climate.** The realm draws its open ground toward its own climate, and each part toward its own (the
+  snow cold, the desert hot and dry). A part's edge is warped and wobbles, so it reads as country, not a
+  circle. A T1 theme whose heart a realm takes is dropped; one beside it fades under the realm's pull.
+  Outside every realm the climate is exactly the themes-only world's.
+- **Places.** The realm's open ground gets the small regions of its `places` theme (or counts as a theme
+  of its own, with its `region_density`); a part with `places` gets that T1 theme's (igloos in the snow,
+  oases in the desert).
+- **Ground.** Each part's `terrain` (below) shapes it. Inside a realm the world picks only quiet
+  landforms (lowlands, hills, highlands) where no part asks for one, and no ordinary macro landform comes
+  within a realm's reach, so the floor plan isn't lost under whatever the world would have put there.
+  Shapes are laid on before the rivers are routed: rivers find their way round and through them, still
+  reach the sea, and their water stays contained.
+
+### Part terrain
+
+| `terrain` | What it makes |
+|---|---|
+| `landform:<id>` | every province over the part is that landform (`volcanic_wastes`, `megarange`, `dune_sea`, `misty_peaks`, `playa`, ...); the province holding its heart always is. Volcanic wastes also get one great cone at the heart (about 380 to 460 tall). On a realm: its whole ground |
+| `macro:great_plateau` | a Great Plateau sited on the part (radius at least 1200), with its summit, lake and waterfall river |
+| `shape:crown_hill` | a broad hill, its crown flat 60 over the country round it (for a castle) |
+| `shape:hidden_valley` | a ring of ridges with one gap facing the realm's heart, the floor inside calmed |
+| `shape:twin_peaks` | one pyramid mountain (about 380 tall) split at its summit by a cleft toward the realm's heart: strata ledges at the same heights both sides, bare rock (meadow biome, no woods), low rocky hills beside it. The cleft is a 3D sculpt (below): a crack at the top, a bulge in the middle, pinched, opening onto a path at the foot, with jutting points and overhangs; shallow undercuts under the ledges |
+| `shape:lake` | a broad calm hollow round a bowl, about half the part across with a lobed, bayed outline, that the river network fills as a lake; its raised shore is at least 70-110 blocks wide, no fjord may cut it, and the routing funnels rivers in the bowl into it (core/RealmTerrain lakeQ, lakeFunnel; hydro/Drainage RealmLakes) |
+| `shape:spire_knoll` | a steep knoll about 200 tall |
+| `shape:mound` / `shape:mounds` | a low round hill / up to seven barrows |
+| `shape:marsh` | flat wet ground a block over its water table with low hummocks; ragged shallow pools over its flat middle, kept off river banks (marshPool) |
+| `shape:pass` | ground calmed |
+| `shape:mesa` | a sheer flat-topped rock 55 over the country round it |
+| `shape:ring` (on a realm) | a jagged mountain ring just inside the rim, broken once at its `gate` part |
+
+### Turning realms on
+
+A `realms` block in the regions block's `themes`. Grand Atlas's overworld lists all four:
+
+```json
+"themes": {
+  "list": ["grandatlas:frostlands", "grandatlas:sand_sea", "grandatlas:emerald_tropics"], "cell": 5000, "chance": 0.85,
+  "realms": { "list": ["grandatlas:crownlands", "grandatlas:ashen_reach", "grandatlas:glass_waste", "grandatlas:fey_hollow"],
+              "cell": 16000, "chance": 0.85, "flagship_share": 0.22 }
+}
+```
+
+### A realm file
+
+`data/<ns>/grandatlas/realm/<path>.json`, the datapack registry `grandatlas:realm`:
+
+```json
+{
+  "flagship": false, "size": [3000, 6000], "weight": 1, "rotate": true,
+  "steer": { "temperature": 0.9, "humidity": -0.9, "strength": 0.95 },
+  "places": "", "region_density": 1, "terrain": "shape:ring",
+  "parts": [
+    { "id": "spire", "angle": 0, "dist": 0, "size": 0.1, "terrain": "shape:spire_knoll" },
+    { "id": "gate", "angle": 180, "dist": 0.92, "size": 0.1, "wander": 0.3, "terrain": "shape:pass" }
+  ]
+}
+```
+
+A part: `id`, `angle` (none: anywhere), `dist`, `size`, `wander` (0..1), `count` (copies always wander),
+`required` (default true), `steer`, `places`, `terrain`.
+
+`/grandatlas realm here | list | locate <realm>`: the realm where you stand with every part's place, the
+realms within about 30 km, the nearest of a kind. In code: `ThemeField.realms()` (`core/theme/RealmField`).
+
 ## Checks
 
 - `gradlew checkCore`: themes are laid out the same in any order; outside every theme the climate equals
   the unthemed world's; inside it moves toward the theme's; an empty list gives the unthemed world.
 - `gradlew themeProbe -Pargs="[seed=N] [half=20000] [png]"`: coverage, the biomes inside each theme, and a
   PNG of the climate with the themes' rims drawn on it.
+- Realms in `gradlew checkCore`: the same layout in any order; every required part placed, none
+  overlapping; no two realms touching; the Crownlands' plateau south of the castle; flagship share 10 to
+  35%; outside every realm the climate is the themes-only world's; every part's landform or macro at its
+  heart; rivers in a Crownlands and an Ashen Reach reach the sea with their water contained.
+- `gradlew realmProbe -Pargs="[seed=N] [half=60000] [maps=3] [kind=crownlands] [noplain]"`: realm counts and
+  flagship share, and for a few realms hillshaded biome and relief maps from the real core with every
+  part marked, plus the same ground with realms off.
+
+
+### Sculpts: overhangs (core/Sculpt)
+
+The ground is a heightmap, so on its own it can't lean, undercut or narrow toward the top. A sculpt is a
+3D carve a shape hands the core with each column it covers (`ColumnSample.sculpt()`): the column's height
+stands at the top of the rock, and the sculpt only takes rock away under it, per block (in
+`world/GrandCaves`, outside the 4x8x4 interpolation, as the river cut is). Nothing it leaves can float,
+since the rock was there already. Pack trees and rock formations stay off sculpted columns, and so do
+springs (a lava spring poured down the first cleft). With no realms no column has one, and worlds are
+unchanged. First user: the twin peaks; the same hook can serve cliffs, plateau walls, gorges and crags.

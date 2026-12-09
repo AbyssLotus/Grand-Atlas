@@ -184,7 +184,18 @@
             "grandatlas:emerald_tropics"
           ],
           "cell": 5000,
-          "chance": 0.85
+          "chance": 0.85,
+          "realms": {
+            "list": [
+              "grandatlas:crownlands",
+              "grandatlas:ashen_reach",
+              "grandatlas:glass_waste",
+              "grandatlas:fey_hollow"
+            ],
+            "cell": 16000,
+            "chance": 0.85,
+            "flagship_share": 0.22
+          }
         }
       }
     }

@@ -27,7 +27,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * {@code /grandatlas region here | list | map | locate <type>} (docs/REGIONS.md): the region chain where you
  * stand, a summary of the regions round you (a floor's whole map), a top-down PNG in the world folder
  * ({@code grandatlas/regions_<dimension>.png}: a floor, or the 4x4 areas round you in an endless world),
- * and the nearest region of a type; and {@code /grandatlas theme here | list | locate <theme>} (docs/THEMES.md).
+ * and the nearest region of a type; {@code /grandatlas theme here | list | locate <theme>} and
+ * {@code /grandatlas realm here | list | locate <realm>} (docs/THEMES.md).
  */
 final class RegionCommands {
     private RegionCommands() {}
@@ -44,7 +45,12 @@ final class RegionCommands {
                         .then(Commands.literal("here").executes(ctx -> themeHere(ctx.getSource())))
                         .then(Commands.literal("list").executes(ctx -> themeList(ctx.getSource())))
                         .then(Commands.literal("locate").then(Commands.argument("theme", StringArgumentType.greedyString())
-                                .executes(ctx -> themeLocate(ctx.getSource(), StringArgumentType.getString(ctx, "theme"))))))));
+                                .executes(ctx -> themeLocate(ctx.getSource(), StringArgumentType.getString(ctx, "theme"))))))
+                .then(Commands.literal("realm").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("here").executes(ctx -> realmHere(ctx.getSource())))
+                        .then(Commands.literal("list").executes(ctx -> realmList(ctx.getSource())))
+                        .then(Commands.literal("locate").then(Commands.argument("realm", StringArgumentType.greedyString())
+                                .executes(ctx -> realmLocate(ctx.getSource(), StringArgumentType.getString(ctx, "realm"))))))));
     }
 
     // ---------- themes (docs/THEMES.md)
@@ -115,6 +121,89 @@ final class RegionCommands {
         }
         if (best == null) {
             say(source, "No " + id + " within " + (int) (12 * cell / 1000) + " km.");
+            return 0;
+        }
+        say(source, "Nearest " + describe(best, p.getX(), p.getZ()) + ".");
+        return 1;
+    }
+
+    // ---------- realms (docs/THEMES.md, T2)
+
+    private static com.seaweed.grandatlas.core.theme.RealmField realms(CommandSourceStack source) {
+        ThemeField t = themes(source);
+        if (t == null) return null;
+        var r = t.realms();
+        if (r == null || r.isEmpty()) say(source, "No realms in " + source.getLevel().dimension().location() + " (they come with a \"realms\" block in its regions block's themes).");
+        return r == null || r.isEmpty() ? null : r;
+    }
+
+    private static String describe(com.seaweed.grandatlas.core.theme.RealmField.Realm r, double fromX, double fromZ) {
+        StringBuilder b = new StringBuilder(String.format("%s%s centred %.0f %.0f, %.1f km across, %.0f blocks away", r.def().id(),
+                r.def().flagship() ? " (flagship)" : "", r.x(), r.z(), 2 * r.radius() / 1000, Math.hypot(r.x() - fromX, r.z() - fromZ)));
+        return b.toString();
+    }
+
+    private static int realmHere(CommandSourceStack source) {
+        var rf = realms(source);
+        if (rf == null) return 0;
+        BlockPos p = BlockPos.containing(source.getPosition());
+        var r = rf.near(p.getX(), p.getZ(), 0);
+        if (r == null || r.edge(p.getX(), p.getZ()) >= 1.2) {
+            say(source, "Not in any realm at " + p.getX() + " " + p.getZ() + ".");
+            return 0;
+        }
+        say(source, String.format("In %s (pull %.0f%%).", describe(r, p.getX(), p.getZ()), 100 * r.weight(p.getX(), p.getZ())));
+        for (var part : r.parts()) {
+            String name = part.def().id() + (part.def().count() > 1 ? " " + (part.copy() + 1) : "");
+            say(source, String.format("  %s%s at %.0f ~ %.0f, %.0f across, %.0f blocks away%s", name,
+                    part.def().terrain().isEmpty() ? "" : " (" + part.def().terrain() + ")", part.x(), part.z(), 2 * part.r(),
+                    Math.hypot(part.x() - p.getX(), part.z() - p.getZ()), part.edge(p.getX(), p.getZ()) < 1 ? "  <- here" : ""));
+        }
+        return 1;
+    }
+
+    private static int realmList(CommandSourceStack source) {
+        var rf = realms(source);
+        if (rf == null) return 0;
+        BlockPos p = BlockPos.containing(source.getPosition());
+        double cell = rf.spec().cell();
+        int ci = (int) Math.floor(p.getX() / cell), cj = (int) Math.floor(p.getZ() / cell), n = 0;
+        say(source, "Realms within about " + (int) (2 * cell / 1000) + " km:");
+        for (int j = cj - 2; j <= cj + 2; j++) for (int i = ci - 2; i <= ci + 2; i++) {
+            var r = rf.cell(i, j);
+            if (r == null) continue;
+            say(source, "  " + describe(r, p.getX(), p.getZ()));
+            n++;
+        }
+        if (n == 0) say(source, "  none");
+        return n;
+    }
+
+    private static int realmLocate(CommandSourceStack source, String text) {
+        var rf = realms(source);
+        if (rf == null) return 0;
+        String id = text.trim();
+        if (!id.contains(":")) id = "grandatlas:" + id;
+        BlockPos p = BlockPos.containing(source.getPosition());
+        double cell = rf.spec().cell();
+        int ci = (int) Math.floor(p.getX() / cell), cj = (int) Math.floor(p.getZ() / cell);
+        com.seaweed.grandatlas.core.theme.RealmField.Realm best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int ring = 0; ring <= 10; ring++) {
+            for (int j = cj - ring; j <= cj + ring; j++) for (int i = ci - ring; i <= ci + ring; i++) {
+                if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) != ring) continue;
+                var r = rf.cell(i, j);
+                if (r == null || !r.def().id().equals(id)) continue;
+                double d = Math.hypot(r.x() - p.getX(), r.z() - p.getZ());
+                if (d < bestD) {
+                    bestD = d;
+                    best = r;
+                }
+            }
+            if (best != null && bestD <= ring * cell) break;
+        }
+        if (best == null) {
+            say(source, "No " + id + " within " + (int) (10 * cell / 1000) + " km.");
             return 0;
         }
         say(source, "Nearest " + describe(best, p.getX(), p.getZ()) + ".");

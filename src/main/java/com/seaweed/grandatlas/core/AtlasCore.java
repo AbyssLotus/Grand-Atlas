@@ -98,6 +98,8 @@ public final class AtlasCore {
     private final WorldField world;
     private final ProvinceMosaic mosaic;
     private final MacroField macros;
+    /** The realms' ground (docs/THEMES.md, T2), or null in a world without realms. */
+    private final RealmTerrain realmTerrain;
     private final Caves grandCaves;
     private final Passages passages;
     private final MegaCaverns megaCaverns;
@@ -138,10 +140,11 @@ public final class AtlasCore {
         ocean = new Ordinary.Ocean();
         Landform lowlands = new Ordinary.Lowlands(seed);
         DuneSea dunes = new DuneSea(seed);
+        VolcanicWastes volcanicWastes = new VolcanicWastes(seed);
         landforms = List.of(lowlands, new Ordinary.Hills(seed), new Ordinary.Highlands(seed),
                 new Megarange(seed), new CanyonPlateau(seed), dunes, new Playa(seed), new RockDesert(seed, dunes),
                 // M6 fantasy
-                new MistyPeaks(seed), new VolcanicWastes(seed), new Silverwood(seed), new GlimmerVale(seed),
+                new MistyPeaks(seed), volcanicWastes, new Silverwood(seed), new GlimmerVale(seed),
                 // M5 real-world wonders (appended, so provinces that can't hold them keep their landform)
                 new Tepui(seed), new RiftValley(seed), new RainbowMountains(seed));
         if (spec.exclude().isEmpty()) {
@@ -163,6 +166,15 @@ public final class AtlasCore {
                 new SpireCrown(seed), new CoiledPeak(seed), new SunderedLand(seed), new SkyPillar(seed));
         if (!spec.exclude().isEmpty()) macroKinds = macroKinds.stream().filter(m -> !spec.excludes(m.id())).toList();
         macros = new MacroField(GradientNoise.fork(seed, 60), world, macroKinds);
+        var realmField = world.themes() == null ? null : world.themes().realms();
+        if (realmField != null && !realmField.isEmpty()) {
+            realmTerrain = new RealmTerrain(realmField, world, landforms, macroKinds, (px, pz) -> sampleBase(px, pz).height());
+            mosaic.direct(realmTerrain);
+            macros.direct(realmTerrain);
+            volcanicWastes.heroes(realmTerrain);
+        } else {
+            realmTerrain = null;
+        }
         for (Macro kind : macros.kinds()) {
             subMosaics.put(kind, subMosaic(kind));
             innerTerrains.put(kind, (px, pz, out) -> innerTerrain(kind, px, pz, out));
@@ -174,6 +186,25 @@ public final class AtlasCore {
         setPieces = new SetPieces(this, GradientNoise.fork(seed, 700));
         skyIsles = new SkyIsles(this, GradientNoise.fork(seed, 800));
         drainage = new Drainage(GradientNoise.fork(seed, 80), world, this::sampleBase);
+        if (realmTerrain != null) {
+            RealmTerrain rt = realmTerrain;
+            drainage.realmLakes(new Drainage.RealmLakes() { // a realm's lake floods further than a plateau's, and no fjord cuts it
+                @Override
+                public int cells(double px, double pz) {
+                    return rt.lakeReach(px, pz);
+                }
+
+                @Override
+                public boolean guarded(double px, double pz) {
+                    return rt.lakeGuarded(px, pz);
+                }
+
+                @Override
+                public double funnel(double px, double pz) {
+                    return rt.lakeFunnel(px, pz);
+                }
+            });
+        }
         features = new Features(GradientNoise.fork(seed, 90), this::sampleBase, drainage);
         karst = new Karst(this, GradientNoise.fork(seed, 900));
         drainage.sinks = karst::dry; // sinking streams (core/Karst)
@@ -552,6 +583,16 @@ public final class AtlasCore {
                 relief = s.relief;
             }
         }
+        Sculpt sculpt = null;
+        if (realmTerrain != null) {
+            double pre = height;
+            height = realmTerrain.shape(x, z, height, wp.datum(), cont);
+            if (rivers) sculpt = realmTerrain.sculpt(x, z, pre, cont);
+            if (!rivers && Double.isNaN(water)) {
+                double held = realmTerrain.lake(x, z); // a realm's lake: the drainage takes it over
+                if (held > height) water = held;
+            }
+        }
         height = clamp(capPeaks(height), TERRAIN_FLOOR + 16, PEAK_CAP);
 
         // Meso sites and what stands up in them (hoodoos, cinder cones; docs/MICRO_FEATURES.md).
@@ -619,6 +660,26 @@ public final class AtlasCore {
                 microWater = true;
             }
             if (fc.near) {
+                nearWater = true;
+                rough = 0;
+                rock = 0;
+            }
+        }
+        if (rivers && realmTerrain != null && !nearWater && cont > -0.02) {
+            // A realm marsh's pools, on its flat ground clear of the rivers.
+            double[] pool = realmTerrain.marshPool(x, z, height);
+            if (pool != null) {
+                // Its shore must hold: no river valley cutting the ground round it under the water.
+                Drainage.Carve probe = new Drainage.Carve();
+                for (int k = 0; k < 4 && pool != null; k++) {
+                    double nx = x + (k == 0 ? 2 : k == 1 ? -2 : 0), nz = z + (k == 2 ? 2 : k == 3 ? -2 : 0);
+                    if (drainage.carve(nx, nz, sampleBase(nx, nz).height(), probe) < pool[1] + 0.1 || probe.near) pool = null;
+                }
+            }
+            if (pool != null) {
+                height = pool[0];
+                water = pool[1];
+                microWater = true;
                 nearWater = true;
                 rough = 0;
                 rock = 0;
@@ -760,7 +821,7 @@ public final class AtlasCore {
             // without a height difference between them.
             double tb = t + 0.09 * cn(50, x, z, 900) + 0.05 * cn(51, x, z, 260) + 0.02 * cn(52, x, z, 70);
             double wb = w + 0.15 * cn(53, x, z, 900) + 0.08 * cn(54, x, z, 260) + 0.03 * cn(55, x, z, 70);
-            biome = !Double.isNaN(water) && !microWater ? (t < -0.5 ? BiomeKind.FROZEN_RIVER
+            biome = !Double.isNaN(water) && !microWater ? (t < -0.5 && Math.hypot(flowX, flowZ) < 1e-6 ? BiomeKind.FROZEN_RIVER // only still water freezes over: running rivers stay open in the cold (the user, 2026-12-07)
                             : landform instanceof GlimmerVale ? BiomeKind.GLIMMER_RIVER : BiomeKind.RIVER)
                     : rock > 6 ? BiomeKind.BADLANDS // standing rock is banded sandstone whatever province it's in
                     : Biomes.variety(landform.biome(zone, tb, wb, altitude, v), tb, wb, altitude,
@@ -787,9 +848,10 @@ public final class AtlasCore {
                 biome = BiomeKind.WARM_OCEAN; // for the water's colour: a cenote's clear turquoise
             }
         }
+        if (realmTerrain != null && rivers) biome = realmTerrain.biome(x, z, biome, cont);
         return new ColumnSample(height, frame.datum(), relief, cont, t, w, mountain, erosion, weirdness, rough,
                 macro, macroZone, inside, landform, zone, transition, cellX, cellZ, biome,
-                Math.max(0, rock), rockInside, rockSize, water, nearWater, flowX, flowZ, spill, uncut, site, feature, wall, shore);
+                Math.max(0, rock), rockInside, rockSize, water, nearWater, flowX, flowZ, spill, uncut, site, feature, wall, shore, sculpt);
     }
 
     /**
@@ -802,7 +864,7 @@ public final class AtlasCore {
         double h = rivers ? floor.rimY() - 60 : 600;
         return new ColumnSample(h, wp.datum(), 0, Math.max(0.2, wp.continentalness()), wp.temperature(), wp.humidity(), 0, 0.6, 0.3, 0,
                 null, MacroZone.NONE, 0, landforms.get(0), Zone.PLAIN, Transition.INTERIOR, 0, 0, BiomeKind.PLAINS,
-                0, 0, 0, Double.NaN, false, 0, 0, false, h, null, null, null, null);
+                0, 0, 0, Double.NaN, false, 0, 0, false, h, null, null, null, null, null);
     }
 
     private final java.util.concurrent.ConcurrentHashMap<Long, Object> plungePools = new java.util.concurrent.ConcurrentHashMap<>();
@@ -1425,7 +1487,8 @@ public final class AtlasCore {
      */
     public double density(ColumnSample c, int x, int y, int z, boolean jagged) {
         return Math.min(Math.min(Math.min(uncutDensity(c, x, y, z, jagged), riverCut(c, y)), Features.carve(c, x, y, z)),
-                Math.min(GreatPlateau.carveWall(c.wall(), x, y, z), CoastFeature.carve(c.shore(), x, y, z)));
+                Math.min(Math.min(GreatPlateau.carveWall(c.wall(), x, y, z), CoastFeature.carve(c.shore(), x, y, z)),
+                        c.sculpt() == null ? Double.POSITIVE_INFINITY : c.sculpt().carve(x, y, z)));
     }
 
     /**

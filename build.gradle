@@ -182,3 +182,14 @@ tasks.register('themeProbe', JavaExec) {
     maxHeapSize = '6g'
     args = (project.findProperty('args') ?: '').toString().tokenize()
 }
+
+tasks.register('realmProbe', JavaExec) {
+    group = 'grandatlas'
+    description = 'The T2 realms in an ordinary world: counts, flagship share, and maps from the real core (docs/THEMES.md).'
+    dependsOn 'classes'
+    classpath = sourceSets.main.output
+    mainClass = 'com.seaweed.grandatlas.core.preview.RealmProbe'
+    workingDir = projectDir
+    maxHeapSize = '6g'
+    args = (project.findProperty('args') ?: '').toString().tokenize()
+}

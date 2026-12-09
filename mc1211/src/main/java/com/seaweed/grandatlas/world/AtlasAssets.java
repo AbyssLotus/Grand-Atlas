@@ -92,20 +92,31 @@ public record AtlasAssets() implements AtlasFeature {
             int j0 = GradientNoise.floor((z0 - m) / layer.cell), j1 = GradientNoise.floor((z0 + 15 + m) / layer.cell);
             for (int j = j0; j <= j1; j++) {
                 for (int i = i0; i <= i1; i++) {
-                    long h = GradientNoise.hash(SEED ^ layer.salt, i, layer.salt, j);
-                    int[] at = anchor(layer, core, i, j, h);
-                    int px = at[0], pz = at[1];
-                    ColumnSample c = core.column(px, pz);
-                    if (!clear(core, c, px, pz)) continue;
+                    long h;
+                    int px, pz;
+                    Asset a;
+                    if (layer == Layer.TREES) {
+                        h = GradientNoise.hash(SEED ^ layer.salt, i, layer.salt, j);
+                        int[] at = anchor(layer, core, i, j, h);
+                        px = at[0];
+                        pz = at[1];
+                        ColumnSample c = core.column(px, pz);
+                        if (!clear(core, c, px, pz)) continue;
+                        // A modded biome (BOP, BWG) brings its own trees: the pack's stand back there. Its rocks and god trees stay.
+                        if (chunkGenerator.getBiomeSource() instanceof AtlasBiomeSource s && s.modded().pick(c.biome(), px, pz) != null) continue;
+                        a = choose(layer, core, c, px, pz, h);
+                        if (a == null || !reaches(a, px, pz, x0, z0) || underRock(core, a, px, pz)) continue;
+                    } else {
+                        Cand cd = resolve(layer, core, i, j);
+                        if (cd == null || !reaches(cd.a, cd.x, cd.z, x0, z0)) continue;
+                        h = cd.h;
+                        px = cd.x;
+                        pz = cd.z;
+                        a = cd.a;
+                    }
                     // Not in a region's clearing (docs/REGIONS.md): no tree through the campfire.
                     if (com.seaweed.grandatlas.world.region.dress.Dressing.keepsClear(level, new BlockPos(px, 0, pz))) continue;
-                    // A modded biome (BOP, BWG) brings its own trees: the pack's stand back there. Its rocks and god trees stay.
-                    if (layer == Layer.TREES && chunkGenerator.getBiomeSource() instanceof AtlasBiomeSource s
-                            && s.modded().pick(c.biome(), px, pz) != null) continue;
-                    Asset a = choose(layer, core, c, px, pz, h);
-                    if (a == null) continue;
                     int turn = layer == Layer.FIN ? 0 : (int) ((h >>> 20) & 3); // fins lean one way: the wind's
-                    if (!reaches(a, px, pz, x0, z0)) continue;
                     // Anything anchored outside a clearing must not spread over it either: no rock, no crown.
                     if (overClearing(level, a, px, pz)) continue;
                     if (wet(core, a, px, pz)) continue;
@@ -115,6 +126,50 @@ public record AtlasAssets() implements AtlasFeature {
             }
         }
         return placed;
+    }
+
+    /** One asset that would be built (debug/TerrainSweep): its layer, name, anchor, reach and footprint top. */
+    public record Placed(String layer, String asset, int x, int z, int reach, int ground, int height, boolean rock) {}
+
+    /**
+     * Every asset whose anchor lies in [x0, x1) x [z0, z1), judged from the core as {@link #place} judges
+     * it (leaving out region clearings and modded biomes, which need a level). For the terrain sweep's
+     * overlap check; trees only when asked (they are dense).
+     */
+    public static java.util.List<Placed> placedIn(AtlasCore core, int x0, int z0, int x1, int z1, boolean trees) {
+        java.util.List<Placed> out = new java.util.ArrayList<>();
+        for (Layer layer : Layer.values()) {
+            if (layer == Layer.TREES && !trees) continue;
+            int i0 = GradientNoise.floor(x0 / layer.cell), i1 = GradientNoise.floor((x1 - 1) / layer.cell);
+            int j0 = GradientNoise.floor(z0 / layer.cell), j1 = GradientNoise.floor((z1 - 1) / layer.cell);
+            for (int j = j0; j <= j1; j++) {
+                for (int i = i0; i <= i1; i++) {
+                    int px, pz;
+                    Asset a;
+                    if (layer == Layer.TREES) {
+                        long h = GradientNoise.hash(SEED ^ layer.salt, i, layer.salt, j);
+                        int[] at = anchor(layer, core, i, j, h);
+                        px = at[0];
+                        pz = at[1];
+                        ColumnSample c = core.column(px, pz);
+                        if (!clear(core, c, px, pz)) continue;
+                        a = choose(layer, core, c, px, pz, h);
+                        if (a == null || wet(core, a, px, pz) || underRock(core, a, px, pz)) continue;
+                    } else {
+                        Cand cd = resolve(layer, core, i, j);
+                        if (cd == null) continue;
+                        px = cd.x;
+                        pz = cd.z;
+                        a = cd.a;
+                    }
+                    if (px < x0 || px >= x1 || pz < z0 || pz >= z1) continue;
+                    boolean rock = layer != Layer.TREES && layer != Layer.GOD && layer != Layer.SILVER;
+                    int gy = ground(core, a, px, pz, layer);
+                    out.add(new Placed(layer.tag, a.name, px, pz, a.reach(), gy, a.sy - a.baseY, rock));
+                }
+            }
+        }
+        return out;
     }
 
     /** What {@code /grandatlas locate} can find of these: name to layer. */
@@ -143,19 +198,126 @@ public record AtlasAssets() implements AtlasFeature {
                 for (int i = -r; i <= r; i += (Math.abs(j) == r ? 1 : Math.max(1, 2 * r))) {
                     long h = GradientNoise.hash(SEED ^ layer.salt, ci + i, layer.salt, cj + j);
                     int[] at = anchor(layer, core, ci + i, cj + j, h);
-                    int px = at[0], pz = at[1];
-                    double d = Math.hypot(px - x, pz - z);
+                    double d = Math.hypot(at[0] - x, at[1] - z);
                     if (d >= bd) continue;
-                    ColumnSample c = core.column(px, pz);
-                    if (!clear(core, c, px, pz)) continue;
-                    Asset found = choose(layer, core, c, px, pz, h);
-                    if (found == null || wet(core, found, px, pz)) continue; // (one beside water is never built: don't send anyone to it)
+                    // (only one that is built: one beside water, or given way to another, would send no one anywhere)
+                    Cand found = resolve(layer, core, ci + i, cj + j);
+                    if (found == null) continue;
                     bd = d;
-                    best = new int[] {px, c.surfaceY() + 1, pz};
+                    best = new int[] {found.x, core.column(found.x, found.z).surfaceY() + 1, found.z};
                 }
             }
         }
         return best;
+    }
+
+    // ---- the claim map (docs/TERRAIN_SWEEP_2026-12-08.md, A3 and A4)
+
+    /** The asset a cell of a big layer would build, before any other asset has its say. */
+    private record Cand(Asset a, int x, int z, long h) {}
+
+    private static final Object NONE = new Object();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Object> CANDS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Who claims ground first: landmarks, then the big formations, then the small ones. */
+    private static final Layer[] CLAIM = {Layer.GOD, Layer.SILVER, Layer.ARCH, Layer.RING, Layer.PILLAR, Layer.SPIRE, Layer.OUTCROP, Layer.FIN, Layer.SPIKES};
+
+    private static int claimRank(Layer layer) {
+        for (int k = 0; k < CLAIM.length; k++) if (CLAIM[k] == layer) return k;
+        return CLAIM.length;
+    }
+
+    /**
+     * Cell (i, j)'s asset, judged from the core alone (so every chunk agrees): on clear, dry ground it
+     * can stand on, its body clear of set pieces and meso sites. Only its anchor column was checked,
+     * and formations were built into the Hollow, the Titan, pond country and the like (486 into set
+     * pieces, 126 into sites in the sweep). Remembered per cell.
+     */
+    private static @Nullable Cand candidate(Layer layer, AtlasCore core, int i, int j) {
+        long key = ((long) layer.salt << 56) ^ ((long) i << 28) ^ (j & 0xFFFFFFFL) ^ (core.hashCode() * 0x9E3779B97F4A7C15L);
+        Object known = CANDS.get(key);
+        if (known != null) return known == NONE ? null : (Cand) known;
+        if (CANDS.size() > 65536) CANDS.clear();
+        long h = GradientNoise.hash(SEED ^ layer.salt, i, layer.salt, j);
+        int[] at = anchor(layer, core, i, j, h);
+        int px = at[0], pz = at[1];
+        Cand out = null;
+        ColumnSample c = core.column(px, pz);
+        if (clear(core, c, px, pz)) {
+            Asset a = choose(layer, core, c, px, pz, h);
+            boolean rock = layer != Layer.GOD && layer != Layer.SILVER;
+            if (a != null && !wet(core, a, px, pz) && !(rock && tooSteep(core, a, px, pz)) && !intrudes(core, a, px, pz)) out = new Cand(a, px, pz, h);
+        }
+        CANDS.put(key, out == null ? NONE : out);
+        return out;
+    }
+
+    /** True when the asset's body (sampled as the sweep samples it) reaches into a set piece or a meso site. */
+    private static boolean intrudes(AtlasCore core, Asset a, int px, int pz) {
+        int r = a.reach();
+        if (core.setPieces().crowds(px, pz, 0.7 * r)) return true;
+        for (int k = 0; k < 16; k++) {
+            double ang = k * Math.PI / 8;
+            for (double f = 0.35; f <= 0.71; f += 0.35) {
+                ColumnSample c = core.column(px + (int) Math.round(Math.cos(ang) * r * f), pz + (int) Math.round(Math.sin(ang) * r * f));
+                if (c.site() != null || c.micro() != null && c.micro().present()) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cell (i, j)'s asset if it is built: its candidate, unless an asset that claims ground before it
+     * (an earlier kind in {@link #CLAIM}, or one of its own kind with a lower hash) has a body within
+     * reach of its own. Each layer was placed from its own grid knowing nothing of the others, and one
+     * formation in five stood inside another (the sweep's A3). Judged against candidates, not built
+     * assets, so it needs no chain: a few that a given-way asset would have let stand give way too.
+     */
+    private static @Nullable Cand resolve(Layer layer, AtlasCore core, int i, int j) {
+        long key = ((long) (layer.salt | 0x40) << 56) ^ ((long) i << 28) ^ (j & 0xFFFFFFFL) ^ (core.hashCode() * 0x9E3779B97F4A7C15L);
+        Object known = CANDS.get(key);
+        if (known != null) return known == NONE ? null : (Cand) known;
+        Cand out = claims(layer, core, i, j);
+        CANDS.put(key, out == null ? NONE : out);
+        return out;
+    }
+
+    private static @Nullable Cand claims(Layer layer, AtlasCore core, int i, int j) {
+        Cand me = candidate(layer, core, i, j);
+        if (me == null) return null;
+        int rank = claimRank(layer);
+        for (int k = 0; k <= rank && k < CLAIM.length; k++) {
+            Layer other = CLAIM[k];
+            double span = 0.7 * (me.a.reach() + other.margin());
+            int i0 = GradientNoise.floor((me.x - span) / other.cell), i1 = GradientNoise.floor((me.x + span) / other.cell);
+            int j0 = GradientNoise.floor((me.z - span) / other.cell), j1 = GradientNoise.floor((me.z + span) / other.cell);
+            for (int oj = j0; oj <= j1; oj++) {
+                for (int oi = i0; oi <= i1; oi++) {
+                    if (other == layer && oi == i && oj == j) continue;
+                    Cand o = candidate(other, core, oi, oj);
+                    if (o == null) continue;
+                    if (other == layer && Long.compareUnsigned(o.h, me.h) >= 0) continue; // of its own kind, the lower hash claims first
+                    if (Math.hypot(o.x - me.x, o.z - me.z) < 0.7 * (me.a.reach() + o.a.reach())) return null;
+                }
+            }
+        }
+        return me;
+    }
+
+    /** True when a tree would stand inside a rock formation's body: the rock cut its trunk off and left the crown on top. */
+    private static boolean underRock(AtlasCore core, Asset tree, int px, int pz) {
+        for (int k = 2; k < CLAIM.length; k++) { // the rock kinds (god trees' crowns mingle with the wood round them)
+            Layer other = CLAIM[k];
+            double span = 0.6 * other.margin() + 0.3 * tree.reach();
+            int i0 = GradientNoise.floor((px - span) / other.cell), i1 = GradientNoise.floor((px + span) / other.cell);
+            int j0 = GradientNoise.floor((pz - span) / other.cell), j1 = GradientNoise.floor((pz + span) / other.cell);
+            for (int oj = j0; oj <= j1; oj++) {
+                for (int oi = i0; oi <= i1; oi++) {
+                    Cand o = resolve(other, core, oi, oj);
+                    if (o != null && Math.hypot(o.x - px, o.z - pz) < 0.6 * o.a.reach() + 0.3 * tree.reach()) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<Long, int[]> SITED = new java.util.concurrent.ConcurrentHashMap<>();
@@ -209,10 +371,8 @@ public record AtlasAssets() implements AtlasFeature {
                 int[] at = anchor(layer, core, i, j, h);
                 double d = Math.hypot(at[0] - x, at[1] - z);
                 if (d > 70) continue;
-                ColumnSample c = core.column(at[0], at[1]);
-                if (!clear(core, c, at[0], at[1])) continue;
-                Asset a = choose(layer, core, c, at[0], at[1], h);
-                if (a != null && d < Math.max(20, a.reach() * 0.5) && !wet(core, a, at[0], at[1])) return (GradientNoise.mix(h) & ~7L) | 3;
+                Cand cd = resolve(layer, core, i, j);
+                if (cd != null && d < Math.max(20, cd.a.reach() * 0.5)) return (GradientNoise.mix(h) & ~7L) | 3;
             }
         }
         return 0;
@@ -294,6 +454,7 @@ public record AtlasAssets() implements AtlasFeature {
     private static boolean clear(AtlasCore core, ColumnSample c, int x, int z) {
         if (!Double.isNaN(c.water()) || c.nearWater() || c.height() < AtlasCore.SEA_LEVEL + 2) return false;
         if (c.site() != null || (c.micro() != null && c.micro().present()) || c.rock() > 0 || c.wall() != null) return false;
+        if (c.sculpt() != null) return false; // nothing in a cleft or over an undercut (core/Sculpt)
         if (c.shore() != null && (c.shore().stack() || c.shore().feature() != null
                 || c.height() < AtlasCore.SEA_LEVEL + 14 && c.shore().distance() < Math.max(c.shore().beachWidth(), 0) + 12)) return false;
         return !core.setPieces().nearTree(x, z) && !core.setPieces().nearWell(x, z);
@@ -332,6 +493,9 @@ public record AtlasAssets() implements AtlasFeature {
 
     /** What stands at this anchor, or null: the asset is chosen by the country, the district and the anchor's hash. */
     private static @Nullable Asset choose(Layer layer, AtlasCore core, ColumnSample c, int x, int z, long h) {
+        // Pillar mountains at 7% of their old number (the user, 2026-12-07: they overlapped each other
+        // and structures, and sometimes looked ugly). A separate hash, so the survivors' shapes don't change.
+        if (layer == Layer.PILLAR && unit(h ^ 0x7111A5L) >= 0.07) return null;
         Country country = country(c.biome());
         if (country == Country.NONE) return null;
         Group g = AssetLibrary.group(layer.file);

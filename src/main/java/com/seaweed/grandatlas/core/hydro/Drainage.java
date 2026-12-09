@@ -81,6 +81,31 @@ public final class Drainage {
     private static final int LAKE_CELL = 8, LAKE_RADIUS = 18;
     /** A lake the terrain holds (a plateau's, up to ~220 blocks out) floods out to 30 cells (240 blocks). */
     private static final int SEED_RADIUS = 30;
+
+    /** A realm's lakes (core/RealmTerrain), which the network must make room for. */
+    public interface RealmLakes {
+        /** How many lake cells out a held lake seeded at (x, z) floods (0: as a plateau's): past the realm lake's bowl. */
+        int cells(double x, double z);
+
+        /** On or round a realm lake's bowl: no fjord trough may run here (it would slice the lake out). */
+        boolean guarded(double x, double z);
+
+        /** How far to lower the routing height at (x, z): a funnel into a realm lake, so the rivers round it run into it, not across it. */
+        double funnel(double x, double z);
+    }
+
+    private RealmLakes realmLakes;
+
+    /** Called once, before anything is asked of the network (AtlasCore). */
+    public void realmLakes(RealmLakes lakes) {
+        this.realmLakes = lakes;
+    }
+
+    private boolean realmLakeGuards(int i, int j) {
+        if (realmLakes == null) return false;
+        double[] p = position(i, j);
+        return realmLakes.guarded(p[0], p[1]);
+    }
     private static final long UNKNOWN = Long.MIN_VALUE;
     private static final Object NO_LAKE = new Object();
 
@@ -114,6 +139,8 @@ public final class Drainage {
         final double[] cBeyond = new double[64];
         /** The body's water level here, wet or dry (NaN if it has none): what its bank must hold. */
         final double[] cHold = new double[64];
+        /** Blocks out from the body's water edge (infinite where unknown): how high a neighbour's guard may stand over it. */
+        final double[] cEdge = new double[64];
         /** A lake's shore band (0 < field < 0.5): no other body may cut it under the lake's own shape. */
         final boolean[] cShore = new boolean[64];
         /** The lake a body is (a lake) or leaves (a river out of a lake), or null. */
@@ -130,6 +157,7 @@ public final class Drainage {
         void offer(double lower, double water, boolean lake, double flowX, double flowZ, boolean spill, double beyond, double hold) {
             if (count == cLower.length) return;
             cHold[count] = hold;
+            cEdge[count] = Double.POSITIVE_INFINITY;
             cShore[count] = false;
             cRef[count] = null;
             cLower[count] = lower;
@@ -271,7 +299,7 @@ public final class Drainage {
                 // blocks of relief across the node's samples (about 50 blocks across).
                 double flat = 1 - smoothstep(3, 10, top - best.height());
                 double trough = flat * TROUGH * Math.min(1, Math.abs(Fractal.fbm(troughs, bx / 900.0, bz / 900.0, 2)) * 3);
-                n.q[k] = (float) (best.height() + PULL * coast.at(bx, bz) + trough);
+                n.q[k] = (float) (best.height() + PULL * coast.at(bx, bz) + trough - (realmLakes == null ? 0 : realmLakes.funnel(bx, bz)));
             }
         }
         return n;
@@ -560,7 +588,7 @@ public final class Drainage {
         if (known != null) return known;
         boolean f = false;
         int steps = toOcean(i, j);
-        if (steps >= 0 && steps < 26) {
+        if (steps >= 0 && steps < 26 && !realmLakeGuards(i, j)) {
             // A head itself, or downstream of one: the trough runs on to the sea.
             f = fjordHead(i, j);
             for (int e = 0; e < 8 && !f; e++) {
@@ -605,6 +633,14 @@ public final class Drainage {
             // A sizeable river's valley only: a glacier carved it, and when streams were made commoner
             // (2026-11-30) every new little stream near a cold coast became a fjord, a comb of them.
             if (catchment(memo(i, j)) < FJORD_FLOW) return false;
+            // Nor one whose trough would run down through a realm's lake (its bowl stands over the sea).
+            for (int ci = i, cj = j, k = 0; k < 26; k++) {
+                if (realmLakeGuards(ci, cj)) return false;
+                byte d = downOf(ci, cj);
+                if (d == OCEAN || d == SINK) break;
+                ci += DX[d];
+                cj += DZ[d];
+            }
             double x = n.x[at], z = n.z[at];
             ColumnSample c = terrain.sample(x, z);
             // A drowned valley: its floor near the sea already, not up on a plateau or massif (a trough
@@ -1143,10 +1179,10 @@ public final class Drainage {
             edge.vSurf[s] = (float) (edge.lowland ? SEA : surfAt(edge, edge.arc[s]));
         }
         // (The column's noise swells the channel 1.4 times at most, then ragged 1.2 and the bow.)
-        edge.reachMax = 1.7 * widest + valleyWidth(widest) + MAX_WIDEN + 3.4 * widest + 12;
+        edge.reachMax = 2.4 * widest + SKEW * (valleyWidth(widest) + MAX_WIDEN + 3.4 * widest + 12);
         if (edge.fjord) edge.reachMax = Math.max(edge.reachMax, 380);
         if (edge.delta) edge.reachMax = Math.max(edge.reachMax, edge.deltaSpread + 80);
-        double pad = 3 * edge.half1 + valleyWidth(edge.half1) + MAX_WIDEN + 16;
+        double pad = 2.4 * widest + SKEW * (valleyWidth(widest) + MAX_WIDEN + 3.4 * widest + 16);
         if (edge.fjord) pad = Math.max(pad, 400); // a fjord's trough and leaning walls reach further
         if (edge.delta) pad = Math.max(pad, edge.deltaSpread + 90);
         edge.minX = edge.maxX = edge.x[0];
@@ -1541,6 +1577,8 @@ public final class Drainage {
      */
     /** How much wider a valley may grow where it cuts deep (see riverColumn). */
     private static final double MAX_WIDEN = 80;
+    /** The most a bank's skew ({@code vSkew}, up to 0.5, times 0.6) draws a valley's side out. */
+    private static final double SKEW = 1.3;
 
     /**
      * How far out a river's valley reaches past its banks, from its catchment (read back from its
@@ -1631,11 +1669,17 @@ public final class Drainage {
         // spill point instead of the river cutting a gorge out (water rework, step 3: natural lakes).
         float seed = nodes(i, j).seed[k];
         if (d != OCEAN && flow >= SOURCE && !lowland(i, j) && (d == SINK || r.pit[k] || seed == seed || flow >= 2 * SOURCE && hollow(i, j))) {
-            lake = seed == seed ? buildLake(i, j, seed, SEED_RADIUS) : buildLake(i, j, Double.POSITIVE_INFINITY, LAKE_RADIUS);
+            lake = seed == seed ? buildLake(i, j, seed, heldReach(i, j)) : buildLake(i, j, Double.POSITIVE_INFINITY, LAKE_RADIUS);
             if (lake != null && d != SINK) lake = fitToBasin(i, j, lake);
         }
         r.lakes.set(k, lake != null ? lake : NO_LAKE);
         return lake;
+    }
+
+    private int heldReach(int i, int j) {
+        if (realmLakes == null) return SEED_RADIUS;
+        double[] p = position(i, j);
+        return Math.max(SEED_RADIUS, Math.min(60, realmLakes.cells(p[0], p[1])));
     }
 
     public static boolean DEBUG_LAKE = false;
@@ -1672,7 +1716,10 @@ public final class Drainage {
                     under.add(new long[] {ci, cj, 0});
                     continue;
                 }
-                if (lake.near(next[0], next[1]) > 0) return null;
+                if (lake.near(next[0], next[1]) > 0) {
+                    if (DEBUG_LAKE) System.err.printf("  fit: the river out runs along the shore at %.0f %.0f%n", next[0], next[1]);
+                    return null;
+                }
                 break;
             }
             double cap = lake.level;
@@ -1687,7 +1734,10 @@ public final class Drainage {
             }
             int walked = 0;
             while (!open.isEmpty()) {
-                if (++walked > 800) return null; // too big a basin to check: no lake
+                if (++walked > 800) { // too big a basin to check: no lake
+                    if (DEBUG_LAKE) System.err.println("  fit: basin too big to check");
+                    return null;
+                }
                 long[] n = open.poll();
                 int ni = (int) n[0], nj = (int) n[1];
                 if (n[2] >= 11) continue;
@@ -1695,11 +1745,20 @@ public final class Drainage {
                     int ui = ni + DX[e], uj = nj + DZ[e];
                     if (!drainsTo(ui, uj, ni, nj) || catchment(memo(ui, uj)) < SOURCE || !seen.add(key(ui, uj))) continue;
                     double[] at = position(ui, uj);
-                    if (!(lake.field(at[0], at[1]) > 0.5)) cap = Math.min(cap, nodes(ui, uj).t[local(ui, uj)] - LAKE_BANK);
+                    if (!(lake.field(at[0], at[1]) > 0.5)) {
+                        double t = nodes(ui, uj).t[local(ui, uj)];
+                        if (DEBUG_LAKE && t - LAKE_BANK < lake.level) System.err.printf("  inflow: node %d %d at %.0f %.0f, t %.1f%n", ui, uj, at[0], at[1], t);
+                        cap = Math.min(cap, t - LAKE_BANK);
+                    }
                     open.add(new long[] {ui, uj, n[2] + 1});
                 }
             }
-            if (cap >= lake.level) return foreignRiver(i, j, lake, seen) ? null : lake;
+            if (cap >= lake.level) {
+                boolean foreign = foreignRiver(i, j, lake, seen);
+                if (DEBUG_LAKE && foreign) System.err.println("  fit: a foreign river runs through the ring");
+                return foreign ? null : lake;
+            }
+            if (DEBUG_LAKE) System.err.printf("  fit: an inflow stands under the lake (%.1f): rebuilt at %.1f%n", lake.level, cap);
             lake = buildLake(i, j, cap - 0.01, (lake.size - 1) / 2);
         }
         return null;
@@ -1712,13 +1771,20 @@ public final class Drainage {
      */
     private boolean foreignRiver(int i, int j, Lake lake, Set<Long> basin) {
         int reach = (int) Math.ceil(lake.size * LAKE_CELL / 2.0 / STEP) + 1;
+        boolean realm = realmLakeGuards(i, j); // a realm's lake: its many seeded nodes are one lake
         for (int dj = -reach; dj <= reach; dj++) {
             for (int di = -reach; di <= reach; di++) {
                 int oi = i + di, oj = j + dj;
                 if (basin.contains(key(oi, oj)) || downOf(oi, oj) < 0 || catchment(memo(oi, oj)) < SOURCE) continue;
                 if (!lowland(oi, oj) && level(memo(oi, oj)) >= lake.level + 1) continue; // over the lake: it can't undercut it
+                double[] own = position(oi, oj);
+                if (realm && lake.field(own[0], own[1]) > 0.5) continue; // under the lake's own water (another node of a big lake): drowned, not alongside
                 for (double[] pt : course(oi, oj).p()) {
-                    if (lake.near(pt[0], pt[1]) > 0.34) return true; // within two cells of the lake
+                    if (lake.near(pt[0], pt[1]) > 0.34) { // within two cells of the lake
+                        if (DEBUG_LAKE) System.err.printf("  foreign: node %d %d (t %.1f, level %.1f, lowland %b) passes %.0f %.0f%n", oi, oj,
+                                nodes(oi, oj).t[local(oi, oj)], level(memo(oi, oj)), lowland(oi, oj), pt[0], pt[1]);
+                        return true;
+                    }
                 }
             }
         }
@@ -1971,7 +2037,16 @@ public final class Drainage {
             // "jutting out of the river system").
             if (Double.isNaN(out.cHold[c]) || out.cBeyond[c] == Double.POSITIVE_INFINITY) continue;
             if (out.cLake[c] && out.outflowHere(c)) continue; // a lake's bank gives way to its own outflow
-            guard = Math.max(guard, Math.min(out.cLower[c], out.cHold[c] + HOLD) - GUARD_SLOPE * out.cBeyond[c]);
+            double g = Math.min(out.cLower[c], out.cHold[c] + HOLD) - GUARD_SLOPE * out.cBeyond[c];
+            // ...and never standing over a lower body's water by more than a steep slope up from it allows.
+            // Held up to the last dry column, the bank of a high stream (or of one whose water that lower
+            // body's cut had already taken) stood as a sheer wall over a fjord or river, up to 300 blocks
+            // (docs/TERRAIN_SWEEP_2026-12-08.md, A1); one-column pillars stood in rivers the same way.
+            for (int o = 0; o < out.count && g > out.lower; o++) {
+                if (o == c || Double.isNaN(out.cHold[o]) || !(out.cHold[o] < out.cHold[c]) || out.cEdge[o] == Double.POSITIVE_INFINITY) continue;
+                g = Math.min(g, out.cHold[o] + HOLD + CAP_SLOPE * out.cEdge[o]);
+            }
+            guard = Math.max(guard, g);
         }
         if (guard > out.lower) {
             out.lower = guard;
@@ -1984,6 +2059,10 @@ public final class Drainage {
     private static final double GUARD_SLOPE = 1.0;
     /** How far over its water a guarded bank is held. */
     private static final double HOLD = 1.5;
+    /** How far out from its course a fjord's wall may reach: well inside the nodes {@link #carve} searches (3 either way). */
+    private static final double FJORD_REACH = 220;
+    /** How steeply a guarded bank may rise from a lower body's water edge (blocks per block). */
+    private static final double CAP_SLOPE = 3.0;
 
     /**
      * A waterfall on the river network, for the detail pass that dresses it.
@@ -2087,13 +2166,16 @@ public final class Drainage {
         double half = lerp(bestU, e.vHalf[bestS], e.vHalf[bestS + 1]);
         double off = Math.sqrt(bestD2), off0 = off;
         // Out of reach of even the widest it can be (the noise below swells it 1.4 times at most), before any noise.
-        if (off - 1.4 * half > valleyWidth(1.4 * half) + MAX_WIDEN + 2.8 * half + 8 && !(e.fjord && off < 380) && !(e.delta && off < e.deltaSpread + 80)) return;
+        // (The bank's skew draws one side's valley out SKEW times, the bow shifts it: left out, a valley still
+        // cutting 14-40 blocks was dropped here and ended in a step, the sweep's A2.)
+        if (off - 1.4 * half > SKEW * (valleyWidth(1.4 * half) + MAX_WIDEN + 2.8 * half + 8) + 0.8 * half && !(e.fjord && off < 380) && !(e.delta && off < e.deltaSpread + 80)) return;
         // Natural irregularity (user: "all bodies of water are WAY too uniform"): the channel swells
         // and pinches, pool edges wander instead of crossing it square, and the bed undulates.
         double swell = 1 + 0.28 * GradientNoise.noise2(seed ^ 0x3A1L, x / 48.0, z / 48.0) + 0.12 * GradientNoise.noise2(seed ^ 0x3A2L, x / 14.0, z / 14.0);
         half *= swell;
         double safe = lerp(bestU, e.safe[bestS], e.safe[bestS + 1]);
-        if (off - half > valleyWidth(half) + MAX_WIDEN + 2 * half + 8 && !(e.fjord && off < 380) && !(e.delta && off < e.deltaSpread + 80)) return;
+        double vwMax = Math.max(valleyWidth(half), Math.max(e.vWidth[bestS], e.vWidth[bestS + 1]));
+        if (off - half > SKEW * (vwMax + MAX_WIDEN + 2.4 * half + 8) + 0.6 * half && !(e.fjord && off < 380) && !(e.delta && off < e.deltaSpread + 80)) return;
         double depthNoise = 1 + 0.3 * GradientNoise.noise2(seed ^ 0x3A4L, x / 9.0, z / 9.0);
         double ragged = e.lowland ? 1 : 1 + 0.2 * GradientNoise.noise2(seed ^ 0x3A8L, x / 6.5, z / 6.5);
 
@@ -2153,18 +2235,22 @@ public final class Drainage {
             double fx = e.x[bestS + 1] - e.x[bestS], fz = e.z[bestS + 1] - e.z[bestS], fl = Math.max(1e-6, Math.hypot(fx, fz));
             int c = out.count;
             out.offer(lower, q < 1 && lower < SEA ? SEA : Double.NaN, false, 0, 0, false, Math.max(0, off0 - trough - 6), SEA); // still: the sea
-            if (c < out.count) out.cFjord[c] = true;
+            if (c < out.count) {
+                out.cFjord[c] = true;
+                out.cEdge[c] = Math.max(0, off0 - trough);
+            }
             if (off0 - trough < 12) out.near = true;
             out.lower = Math.min(out.lower, lower);
             return;
         }
-        double water, surface, depth = e.depth;
+        double water, surface, depth = e.depth, hold;
         boolean spill = false;
         boolean dry = dryAt(e, a) && !e.lowland;
         double guardHalf = half; // the bank's guard ignores a lip's pinch, or another valley cuts a slot beside the fall
         if (e.lowland) {
             water = SEA;
             surface = SEA;
+            hold = SEA;
         } else {
             half *= lerp(bestU, e.vSteep[bestS], e.vSteep[bestS + 1]); // steep reaches run narrower
             guardHalf = half;
@@ -2217,12 +2303,22 @@ public final class Drainage {
                         out.offer(h - 1.2, Double.NaN, false, 0, 0, false, Double.POSITIVE_INFINITY, Double.NaN);
                         out.lower = Math.min(out.lower, h - 1.2);
                     }
+                    // Its banks still held at the upper pool's level, as round the lip: dropped here, the guard
+                    // ended in a line beside the face and a neighbour's cut stood a wall there (the sweep's A1).
+                    out.offer(h, Double.NaN, false, 0, 0, false, Math.max(0, off0 - (half + 2 + 0.4 * half)), above);
                     if (off0 - half < 12) out.near = true;
                     return;
                 }
                 water = above;
             }
             surface = water;
+            // What the bank holds: this pool's level, or an upper pool's falling away from its lip. The level
+            // at the nearest point stepped at every fall, and the guard far out over a neighbour's cut stepped
+            // with it, a wall up to 50 blocks across the hillside (docs/TERRAIN_SWEEP_2026-12-08.md, A1).
+            hold = water;
+            for (int f = 1; f < count; f++) {
+                if (!Float.isNaN(e.poolEnd[f - 1])) hold = Math.max(hold, e.poolEnd[f - 1] - GUARD_SLOPE * Math.abs(a - e.poolStart[f]));
+            }
             depth = poolDepth(e, k, into, len);
             double next = k + 1 < count ? e.poolLevel[k + 1] : Double.NaN;
             if (Double.isNaN(next) && k + 2 < count) next = e.poolLevel[k + 2]; // past a free fall's face
@@ -2325,11 +2421,14 @@ public final class Drainage {
                 fx /= fl;
                 fz /= fl;
             }
-            out.offer(lower, water, false, fx, fz, spill, beyond, water);
+            out.offer(lower, water, false, fx, fz, spill, beyond, Double.isNaN(water) ? water : hold);
         } else {
-            out.offer(lower, Double.NaN, false, 0, 0, false, beyond, water);
+            out.offer(lower, Double.NaN, false, 0, 0, false, beyond, Double.isNaN(water) ? water : hold);
         }
-        if (out.count > 0) out.cRef[out.count - 1] = e.lake; // a river out of a lake runs through its shore
+        if (out.count > 0) {
+            out.cRef[out.count - 1] = e.lake; // a river out of a lake runs through its shore
+            if (!Double.isNaN(water)) out.cEdge[out.count - 1] = Math.max(0, off - half);
+        }
         if (off - half < 12) out.near = true;
         out.lower = Math.min(out.lower, lower);
     }
@@ -2361,6 +2460,10 @@ public final class Drainage {
             // lean varying along the fjord, with ledges where the slope eases.
             double lean = (e.loch ? 0.5 + 0.4 * (0.5 + 0.5 * GradientNoise.noise2(seed ^ 0xF410L, x / 160.0, z / 160.0))
                     : 0.15 + 0.15 * (0.5 + 0.5 * GradientNoise.noise2(seed ^ 0xF410L, x / 160.0, z / 160.0))) * Math.max(0, h - SEA);
+            // ...but always ending inside the reach the carve searches for rivers (FJORD_REACH): on 700-block
+            // peaks it leaned back 350 blocks, past that reach, and the wall stopped dead in a step up to 127
+            // blocks tall (docs/TERRAIN_SWEEP_2026-12-08.md, A2). Steeper there, never cut short.
+            lean = Math.min(lean, Math.max(12, FJORD_REACH - trough - 3));
             double wall = (off - trough) / (3 + lean);
             // Faded out at the foot and the top of the wall: at full strength there it stood the wall
             // up to 26 blocks off the water at its foot, and a step at its top.
@@ -2494,7 +2597,10 @@ public final class Drainage {
         lower = Math.min(h, lower);
         double fx = e.x[seg + 1] - e.x[seg], fz = e.z[seg + 1] - e.z[seg], fl = Math.max(1e-6, Math.hypot(fx, fz));
         out.offer(lower, wet && lower < level ? level : Double.NaN, false, fx / fl, fz / fl, false, 0, level);
-        if (out.count > 0) out.cRef[out.count - 1] = e.lake;
+        if (out.count > 0) {
+            out.cRef[out.count - 1] = e.lake;
+            out.cEdge[out.count - 1] = Math.max(0, dp - pr); // another river's guard stays out of the bowl
+        }
         out.near = true;
         out.lower = Math.min(out.lower, lower);
         return true;

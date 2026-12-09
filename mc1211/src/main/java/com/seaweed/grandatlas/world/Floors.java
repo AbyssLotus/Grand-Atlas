@@ -76,8 +76,23 @@ public final class Floors {
             if (t == null) GrandAtlas.LOG.warn("Grand Atlas themes for {}: no theme type {}", level.dimension().location(), id);
             else defs.add(t.def(id.toString()));
         }
-        var spec = new com.seaweed.grandatlas.core.theme.ThemeSpec(defs, block.cell(), block.chance());
-        if (!spec.isEmpty()) GrandAtlas.LOG.info("Grand Atlas themes for {}: {} (one per {}-block square, chance {})", level.dimension().location(),
+        var realms = com.seaweed.grandatlas.core.theme.RealmSpec.NONE;
+        if (block.realms().isPresent()) {
+            var rb = block.realms().get();
+            var realmTypes = level.registryAccess().registryOrThrow(com.seaweed.grandatlas.world.region.RealmType.REGISTRY);
+            List<com.seaweed.grandatlas.core.theme.RealmDef> rdefs = new ArrayList<>();
+            for (net.minecraft.resources.ResourceLocation id : rb.list()) {
+                var t = realmTypes.get(id);
+                if (t == null) GrandAtlas.LOG.warn("Grand Atlas realms for {}: no realm type {}", level.dimension().location(), id);
+                else rdefs.add(t.def(id.toString()));
+            }
+            realms = new com.seaweed.grandatlas.core.theme.RealmSpec(rdefs, rb.cell(), rb.chance(), rb.flagshipShare());
+            if (!realms.isEmpty()) GrandAtlas.LOG.info("Grand Atlas realms for {}: {} (one per {}-block square, chance {}, flagships {})",
+                    level.dimension().location(), rdefs.stream().map(com.seaweed.grandatlas.core.theme.RealmDef::id).toList(),
+                    (int) realms.cell(), realms.chance(), realms.flagshipShare());
+        }
+        var spec = new com.seaweed.grandatlas.core.theme.ThemeSpec(defs, block.cell(), block.chance()).withRealms(realms);
+        if (!defs.isEmpty()) GrandAtlas.LOG.info("Grand Atlas themes for {}: {} (one per {}-block square, chance {})", level.dimension().location(),
                 defs.stream().map(com.seaweed.grandatlas.core.theme.ThemeDef::id).toList(), (int) block.cell(), block.chance());
         return spec;
     }

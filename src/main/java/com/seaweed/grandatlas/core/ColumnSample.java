@@ -47,6 +47,7 @@ import java.util.List;
  * @param micro           the micro feature shaping this column, or null
  * @param wall            where the column sits on a Great Plateau's wall, or null
  * @param shore           where the column sits on a coast, or null away from the sea
+ * @param sculpt          a 3D carve over the column (overhangs, undercuts; {@link Sculpt}), or null
  */
 public record ColumnSample(
         double height,
@@ -80,7 +81,8 @@ public record ColumnSample(
         MesoSite site,
         MicroFeature micro,
         Wall wall,
-        Shore shore) {
+        Shore shore,
+        Sculpt sculpt) {
 
     public int surfaceY() {
         return (int) Math.floor(height);
