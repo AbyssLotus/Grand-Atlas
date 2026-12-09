@@ -623,6 +623,29 @@ Lumina's minimum light where there's no skylight is `(0.005625 + brightness * 0.
 so it drops to near nothing and block light alone shows the rock. For truly black (all caves, not
 just the deep) the user can set Lumina's Cave Lighting to 0. Not seen in game.
 
+### Darkness under shader packs, take two, 2026-12-09
+
+The user: shaders still override the darkness. Checked: none of the five packs in Shark (Lumina Event
+Horizon and Lite, Hysteria, Insanity, I Like Vanilla) reads `screenBrightness` at all, so the test37
+mixin changed nothing (the hook itself still matches Iris 1.8.14). Lumina declares
+`max(blindness, darknessFactor)` but never uses it; only Insanity reads `blindness`, for its fog. No
+input the packs share can carry the darkness.
+
+So `client/DeepDarkPass` darkens the finished frame instead: right after the level is drawn (the pack's
+final pass included) and before the HUD (`mixin/GameRendererMixin`), the frame is copied out and drawn
+back through `shaders/core/deep_dark_post` with the same strength as the lightmap's (0 above y -64, 1
+from -110; off for spectators and with night vision). Each pixel is kept by `smoothstep(0.03, 0.32,
+max(r, g, b))`: the pack's dim minimum light and fog go black, torchlight, lava and glowing blocks stay.
+Only while an Iris pack is in use (IrisApi, by reflection); without one the lightmap does it. The
+test37 mixin stays: harmless, and a pack that reads the uniform still gets it.
+
+Skylight (the user): the lightmap goes by the higher of sky and block light, so a great rift open to the
+sky stays daylit at its foot. A frame has no light levels, so the pass and the black fog colour both go
+by the sky light where the camera stands (`DeepDark.openSky`: off from sky light about 12, full at 3 and
+under, eased over about half a second). Checked in a dev client with Lumina Event Horizon at y -125: an
+unlit room goes black (only the pack's glowing ores show), a torch and a lava pit light their floor, a
+room under a glass-lined shaft to the sky stays lit round the shaft; shaders off looks as before.
+
 ### R4, something every few dozen blocks, 2026-11-18 (test38)
 
 `world/DeepDetail` (feature `grandatlas:deep_detail`, vegetal_decoration, every overworld biome):

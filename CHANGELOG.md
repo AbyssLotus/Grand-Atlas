@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (in progress) — Yappling villages, twin peaks
+## 1.1.1 — Yappling villages, twin peaks, darkness under shaders
 
 - **Regions, themes and realms are gone.** The small regions (campsites, fairy circles, oases...), the
   climate themes (Frostlands, Sand Sea, Emerald Tropics) and the storybook realms (Crownlands and the rest)
@@ -12,6 +12,13 @@
   round it, so the way in comes from the open side. About one every 60-80 km2 on inland lowland and
   hill country; on a grid of its own, so it can rise over another meso site (a lake district or pond
   country round its foot, crag towers on its hills). `/grandatlas locate twin_peaks`.
+- **The deep's darkness now works with shader packs.** Below y -64 unlit rock fades to black (fully by
+  y -110) with any Iris pack on, as it does without one; torchlight, lava and glowing blocks still show.
+  The old fix only turned down a brightness value none of the tested packs read. Where the sky reaches
+  down (the foot of a great rift open to the sky) it stays daylit, with shaders or without, and the
+  black fog fades out there too.
+- **Faster world generation:** about 40% less CPU per chunk (438 to 265 ms in the 625-chunk benchmark,
+  2.8 to 5.1 chunks a second), mostly from dropping the realm and theme lookups.
 - Sculpts (core/Sculpt): 3D carves over the heightmap for real overhangs; the twin peaks are the first shape that uses them.
 - **Yappling villages:** walled towns of sandstone and sulfur brick round a giant bell, mostly in jungles,
   sometimes in savannas and deserts. Each town is a bell ward with one to three smaller wards leaning on it

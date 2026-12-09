@@ -35,6 +35,8 @@ public class GrandAtlasClient {
         // True darkness in the deep and abyss (cave rework R3): the lightmap (mixin/LightTextureMixin) and a black fog colour.
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor.class,
                 com.seaweed.grandatlas.client.DeepDark::colour);
+        // The same darkness over a shader pack's frame (client/DeepDarkPass): packs never see the lightmap.
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, com.seaweed.grandatlas.client.DeepDarkPass::register);
         if (Boolean.getBoolean("grandatlas.debugCheck")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
                     e -> com.seaweed.grandatlas.client.DebugCheck.tick());

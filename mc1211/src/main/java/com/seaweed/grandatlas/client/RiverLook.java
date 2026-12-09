@@ -45,8 +45,10 @@ public final class RiverLook {
         t++;
         if (t == 60) {
             server("op");
-            server("gamemode spectator @s");
-            server("effect give @s night_vision infinite 0 true");
+            // lookDark: as a player sees the deep (client/DeepDark is off for spectators and with night vision).
+            boolean dark = Boolean.getBoolean("grandatlas.lookDark");
+            server(dark ? "gamemode creative @s" : "gamemode spectator @s");
+            server(dark ? "effect clear @s night_vision" : "effect give @s night_vision infinite 0 true"); // a save keeps it from earlier runs
             server("gamerule doDaylightCycle false");
             server("time set noon");
             server("weather clear");
@@ -66,7 +68,11 @@ public final class RiverLook {
             if (waited % 600 == 0) server(String.format(java.util.Locale.ROOT, "execute in minecraft:overworld run tp @s %.1f %.1f %.1f %.0f %.0f",
                     vx, vy, vz, (Float) v[4], (Float) v[5]));
             waited++;
-            if (mc.player.distanceToSqr(vx, vy, vz) < 4) arrived = t;
+            if (mc.player.distanceToSqr(vx, vy, vz) < 4) {
+                arrived = t;
+                // A view's own setup, run where it stands (lookAt's 7th field, commands split by '|').
+                if (v.length > 6 && v[6] != null) for (String c : ((String) v[6]).split("\\|")) if (!c.isBlank()) server(c.trim());
+            }
             return;
         }
         if (t - arrived == every / 2) { // again halfway, to keep the facing once the chunks are in
@@ -130,7 +136,7 @@ public final class RiverLook {
             for (String v : at.split(";")) {
                 String[] p = v.trim().split(",");
                 VIEWS.add(new Object[] {"look_" + p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
-                        Float.parseFloat(p[4]), Float.parseFloat(p[5])});
+                        Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length > 6 ? p[6] : null});
             }
             lookStructures(server);
             VIEWS.add(0, VIEWS.get(0).clone());

@@ -229,6 +229,7 @@ neoForge {
             systemProperty 'grandatlas.riverZ', (project.findProperty('riverZ') ?: '0').toString()
             systemProperty 'grandatlas.lookAt', (project.findProperty('lookAt') ?: '').toString() // fixed views: -PlookAt="name,x,y,z,yaw,pitch;..."
             systemProperty 'grandatlas.lookEvery', (project.findProperty('lookEvery') ?: '600').toString() // ticks a view (far views need longer)
+            systemProperty 'grandatlas.lookDark', (project.findProperty('lookDark') ?: 'false').toString() // creative, no night vision: the deep's darkness shows
         }
         // Screenshots the nearest site of each M2-expansion macro kind (client/MacroLook), then quits.
         macroLook {

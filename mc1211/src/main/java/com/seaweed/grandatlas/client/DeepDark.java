@@ -33,8 +33,31 @@ public final class DeepDark {
         return (float) Math.pow(t, 1.8);
     }
 
+    private static float sky = 0;
+    private static long lastNanos = 0;
+
+    /**
+     * 0 in a cave, 1 under open sky, for what goes by the camera alone (the fog colour, the shader pass;
+     * the lightmap goes block by block): the camera's sky light (raw, so night counts as sky too),
+     * eased over about half a second so stepping in or out doesn't pop.
+     */
+    public static float openSky() {
+        Minecraft mc = Minecraft.getInstance();
+        int light = mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY,
+                net.minecraft.core.BlockPos.containing(mc.gameRenderer.getMainCamera().getPosition()));
+        float target = (float) Math.max(0, Math.min(1, (light - 3) / 9.0));
+        target = target * target * (3 - 2 * target);
+        long now = System.nanoTime();
+        float dt = lastNanos == 0 ? 1 : Math.min(1, (now - lastNanos) / 1e9f);
+        lastNanos = now;
+        sky += (target - sky) * Math.min(1, dt * 4);
+        return sky;
+    }
+
     public static void colour(ViewportEvent.ComputeFogColor e) {
         float s = strength();
+        if (s <= 0) return;
+        s *= 1 - openSky(); // under open sky (a great rift's foot) the fog keeps its colour
         if (s <= 0) return;
         e.setRed(e.getRed() * (1 - s));
         e.setGreen(e.getGreen() * (1 - s));

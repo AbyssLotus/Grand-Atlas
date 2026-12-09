@@ -1,0 +1,10 @@
+{
+  "vertex": "grandatlas:deep_dark_post",
+  "fragment": "grandatlas:deep_dark_post",
+  "samplers": [
+    {"name": "DiffuseSampler"}
+  ],
+  "uniforms": [
+    {"name": "Strength", "type": "float", "count": 1, "values": [0.0]}
+  ]
+}
