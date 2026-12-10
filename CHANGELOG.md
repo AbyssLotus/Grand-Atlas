@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.2 — Other mods' structures in Grand Atlas biomes
+
+- **Structures from other mods now spawn in Grand Atlas's own biomes.** Each of our biomes stands in for a
+  vanilla one, for structures only: Silverwood and Cloud Forest as forest, Glimmer Vale as meadow and
+  flower forest, red desert as desert and badlands, salt flats as desert, Rainbow Mountains as badlands,
+  Misty Peaks as stony peaks, tepui summits as meadow, salt marsh as swamp, pebble beaches as stony shore,
+  our rivers as river, the sky isles' gardens as meadow, root caves, glowworm grottos, fungal forests, the
+  Aurora Vault, the Hollow and the Worldroot's hall as lush caves, and the other caves as dripstone caves.
+  Only the structures' own biome lists widen; biome tags are untouched, so other mods' trees, ores and mobs
+  stay out. Titan's Grave, the Hanging Peaks, volcanoes, the Volcanic Wastes, crater lakes and the Spotted
+  Lake get none added, and the wonders' guarded parts stay clear as before. In the World of Wonder pack, 115
+  structures gained biomes and about 12% more structures are built (IDAS's underground camps half as many
+  again, its ancient portals and nexus 60% more; Fisherman's Lodge, which only takes rivers, can spawn at all).
+- The ground check treats our rivers as rivers (`c:is_river`), so river structures aren't turned away at the water.
+
 ## 1.1.1 — Yappling villages, twin peaks, darkness under shaders
 
 - **Regions, themes and realms are gone.** The small regions (campsites, fairy circles, oases...), the

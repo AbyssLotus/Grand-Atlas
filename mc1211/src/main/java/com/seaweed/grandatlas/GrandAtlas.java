@@ -21,6 +21,9 @@ public class GrandAtlas {
         com.seaweed.grandatlas.entity.ModEntities.register(modBus);
         com.seaweed.grandatlas.debug.AtlasDebug.register(modBus);
         com.seaweed.grandatlas.world.village.YapplingVillages.register(modBus); // the Yappling villages (core/village/YapplingPlan)
+        // Other mods' structures in our biomes (world/StructureHosts), before the server makes its levels.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerAboutToStartEvent.class,
+                e -> com.seaweed.grandatlas.world.StructureHosts.apply(e.getServer().registryAccess()));
         // The caveSurvey dev run: the cave survey once the server is up, then stop (docs/CAVE_RESEARCH.md).
         if (Boolean.getBoolean("grandatlas.caveSurvey")) {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class,

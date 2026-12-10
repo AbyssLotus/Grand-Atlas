@@ -31,6 +31,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Structure.class)
 public abstract class StructureMixin {
+    /** Our biomes standing in for vanilla ones, for other mods' structures ({@link com.seaweed.grandatlas.world.StructureHosts}). */
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "biomes", at = @At("RETURN"))
+    private net.minecraft.core.HolderSet<Biome> grandatlas$ourBiomesToo(net.minecraft.core.HolderSet<Biome> own) {
+        net.minecraft.core.HolderSet<Biome> w = com.seaweed.grandatlas.world.StructureHosts.widened((Structure) (Object) this);
+        return w != null ? w : own;
+    }
+
     /**
      * Villages stand on rivers and lakes (the user, 2026-11-10: "make villages generate along
      * rivers"): one whose chunk has no river or lake within about 56 blocks of its middle, or sits in

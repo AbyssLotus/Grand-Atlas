@@ -53,7 +53,8 @@ public final class StructureGround {
             boolean wet = true, sea = true;
             for (Holder<Biome> b : k.biomes()) {
                 if (!b.is(BiomeTags.IS_OCEAN)) sea = false;
-                if (!(b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_BEACH) || b.is(BiomeTags.IS_RIVER))) {
+                // c:is_river too: our rivers (grandatlas:river) are in it, not in minecraft:is_river
+                if (!(b.is(BiomeTags.IS_OCEAN) || b.is(BiomeTags.IS_BEACH) || b.is(BiomeTags.IS_RIVER) || b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_RIVER))) {
                     wet = false;
                     break;
                 }
